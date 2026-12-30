@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HEAP = 8 * 1024 * 1024;       // lo mismo que pide pwa/arranque.js
@@ -13,7 +13,7 @@ const META_MEDIA_MS = 1;
 const META_MAXIMO_MS = 6;
 const CUADROS_POR_DIA = 360 * 60 + 60;
 
-const { loadMicroPython } = await import(join(RAIZ, 'motor', 'micropython.js'));
+const { loadMicroPython } = await import(pathToFileURL(join(RAIZ, 'motor', 'micropython.js')).href);
 const argumentos = process.argv.slice(2);
 const filtro = argumentos.find((a) => !a.startsWith('--')) ?? '';
 const PARTES = Math.max(1, Math.min(4, availableParallelism() - 1));

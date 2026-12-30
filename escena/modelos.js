@@ -33,6 +33,22 @@ export class Modelos {
     return m;
   }
 
+  /** Reparte los vértices del brazo o la pierna entre su hueso y el codo o la rodilla `k`, con un paso suave en el doblez. */
+  articular(k, p, hueso, peso) {
+    const { padre, pivote, doblez } = this.huesos[k], base = this.huesos[padre].pivote;
+    const eje = pivote.map((v, e) => v - base[e]), largo = Math.hypot(...eje);
+    for (let i = 0; i < p.length / 3; i++) {
+      if (hueso[i * 4] !== padre) continue;
+      let lejos = 0;                    // desde la articulación, a lo largo del hueso
+      for (let e = 0; e < 3; e++) lejos += (p[i * 3 + e] - pivote[e]) * eje[e] / largo;
+      const t = Math.min(1, Math.max(0, (lejos + doblez) / (2 * doblez)));
+      const parte = Math.round(255 * t * t * (3 - 2 * t));
+      hueso[i * 4 + 1] = k;
+      peso[i * 4] = 255 - parte;
+      peso[i * 4 + 1] = parte;
+    }
+  }
+
   /** Geometría de un solo modelo, con su origen en el centro de la casilla. */
   geometria(nombre) {
     const { v: [v0, n], i: [i0, ni], figura } = this.datos(nombre);
@@ -50,6 +66,7 @@ export class Modelos {
         hueso[i * 4] = this.pos[(v0 + i) * 4 + 3];
         peso[i * 4] = 255;
       }
+      this.huesos.forEach(({ doblez }, k) => { if (doblez) this.articular(k, p, hueso, peso); });
       g.setAttribute('skinIndex', new BufferAttribute(hueso, 4));
       g.setAttribute('skinWeight', new BufferAttribute(peso, 4, true));
     }

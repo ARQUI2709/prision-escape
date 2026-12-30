@@ -230,6 +230,10 @@ p.vista(3).jugador.colocar(24.5, 42.5)`);
   if (carpeta) fs.mkdirSync(carpeta, { recursive: true });
   const servidor = spawn('python3', [path.join(__dirname, 'servir.py'), String(PUERTO)], { stdio: 'ignore' });
   await new Promise((listo) => { PeerServer({ host: '127.0.0.1', port: PUERTO_PEER }, listo); });
+  for (let i = 0; i < 40; i++) {
+    if (await fetch(`http://localhost:${PUERTO}/archivos.json`).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
   const navegador = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
   const errores = [];
   const limite = setTimeout(() => { console.error('Se pasó del tiempo'); process.exit(1); }, 110000);

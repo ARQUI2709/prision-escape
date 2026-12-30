@@ -4,13 +4,14 @@ import {
   Vector3,
 } from '../motor/three.min.js';
 
-const [CADERA, TORSO, CABEZA, BRAZO_I, BRAZO_D, PIERNA_I, PIERNA_D] = [0, 1, 2, 3, 4, 5, 6];
+// El orden es el de HUESOS en herramientas/arte3d/humano.py.
+const [CADERA, TORSO, CABEZA, BRAZO_I, BRAZO_D, PIERNA_I, PIERNA_D, CODO_I, CODO_D, RODILLA_I, RODILLA_D] = Array(11).keys();
 const MIRADA = [0, -Math.PI / 2, Math.PI / 2, Math.PI];     // giro de cada dirección: abajo, izquierda, derecha, arriba
 const RAPIDEZ_GIRO = 14;
 const RAPIDEZ_POSE = 14;
 const ALTO_CAMA = 0.42;
 const QUIETO = 0.0004;
-const MANO = new Vector3(0, -0.40, 0.03);      // desde el hombro derecho
+const MANO = new Vector3(-0.047, -0.13, 0.07);      // desde el codo derecho
 const TAMANO_EN_MANO = 0.62;
 
 // Cada pose llena `r` (giros x, y, z por hueso) y puede bajar, inclinar o acostar el cuerpo entero.
@@ -20,80 +21,98 @@ const POSES = {
     r.y = s * 0.006;
     r.poner(TORSO, 0.02 + s * 0.012, 0, 0);
     r.poner(CABEZA, -s * 0.015, Math.sin(a.reloj * 0.7) * 0.12, 0);
-    r.poner(BRAZO_I, 0.04, 0, 0.07 + s * 0.02);
-    r.poner(BRAZO_D, 0.04, 0, -0.07 - s * 0.02);
+    r.poner(BRAZO_I, 0.08, 0, s * 0.02);
+    r.poner(BRAZO_D, 0.08, 0, -s * 0.02);
+    r.doblar(0.30 + s * 0.03, 0.30 + s * 0.03, 0.03, 0.03);
   },
   caminar(r, a) {
-    const f = a.paso * Math.PI / 2, s = Math.sin(f), v = a.prisa;
-    r.y = Math.abs(Math.cos(f)) * 0.045 * v;
+    const f = a.paso * Math.PI / 2, s = Math.sin(f), c = Math.cos(f), v = a.prisa, corre = (v - 1) / 0.35;
+    r.y = Math.abs(c) * 0.045 * v;
     r.z = s * 0.03;
     r.poner(CADERA, 0, s * 0.10, 0);
-    r.poner(TORSO, 0.06 + 0.10 * (v - 1), -s * 0.18, 0);
+    r.poner(TORSO, 0.06 + 0.12 * corre, -s * 0.18, 0);
     r.poner(CABEZA, -0.05, s * 0.08, 0);
-    r.poner(PIERNA_I, -s * 0.72 * v, 0, 0);
-    r.poner(PIERNA_D, s * 0.72 * v, 0, 0);
-    r.poner(BRAZO_I, s * 0.62 * v, 0, 0.08);
-    r.poner(BRAZO_D, -s * 0.62 * v, 0, -0.08);
+    r.poner(PIERNA_I, -s * 0.66 * v - 0.08, 0, 0);
+    r.poner(PIERNA_D, s * 0.66 * v - 0.08, 0, 0);
+    r.poner(BRAZO_I, s * 0.55 * v + 0.10, 0, 0);
+    r.poner(BRAZO_D, -s * 0.55 * v + 0.10, 0, 0);
+    // la rodilla se recoge mientras la pierna va hacia adelante; el codo, cuando el brazo sube
+    r.doblar(0.45 + 0.70 * corre + Math.max(0, -s) * 0.40, 0.45 + 0.70 * corre + Math.max(0, s) * 0.40,
+      0.10 + Math.max(0, c) * (0.80 + 0.45 * corre), 0.10 + Math.max(0, -c) * (0.80 + 0.45 * corre));
   },
   alerta(r, a) {
     r.poner(TORSO, 0.14, 0, 0);
     r.poner(CABEZA, 0.04, Math.sin(a.reloj * 5) * 0.12, 0);
-    r.poner(BRAZO_I, 0.15, 0, 0.25);
-    r.poner(BRAZO_D, -1.25, 0, -0.05);
+    r.poner(BRAZO_I, 0.15, 0, 0.18);
+    r.poner(BRAZO_D, -0.95, 0, 0.05);
+    r.doblar(0.70, 0.40, 0.12, 0.12);
   },
   golpear(r, a) {         // banco de trabajo, picar el piso
     const g = Math.pow(Math.abs(Math.sin(a.reloj * 5.2)), 0.6);
     r.poner(TORSO, 0.22 + g * 0.16, 0.12, 0);
     r.poner(CABEZA, 0.22, 0, 0);
-    r.poner(BRAZO_I, -0.85, 0, 0.1);
-    r.poner(BRAZO_D, -0.55 - (1 - g) * 1.7, 0, -0.1);
+    r.poner(BRAZO_I, -0.55, 0, -0.1);
+    r.poner(BRAZO_D, -0.45 - (1 - g) * 1.25, 0, 0.1);
+    r.doblar(0.65, 0.20 + (1 - g) * 1.20, 0.10, 0.10);
   },
   cavar(r, a) {
     const g = Math.sin(a.reloj * 6);
     r.y = -0.07;
     r.poner(TORSO, 0.55 + g * 0.16, g * 0.15, 0);
     r.poner(CABEZA, -0.15, 0, 0);
-    r.poner(BRAZO_I, -1.15 - g * 0.4, 0, -0.2);
-    r.poner(BRAZO_D, -1.05 - g * 0.4, 0, 0.2);
-    r.poner(PIERNA_I, -0.45, 0, 0);
-    r.poner(PIERNA_D, 0.35, 0, 0);
+    r.poner(BRAZO_I, -0.80 - g * 0.3, 0, -0.35);
+    r.poner(BRAZO_D, -0.70 - g * 0.3, 0, 0.35);
+    r.poner(PIERNA_I, -0.75, 0, 0);
+    r.poner(PIERNA_D, 0.15, 0, 0);
+    r.doblar(0.60 - g * 0.35, 0.60 - g * 0.35, 0.85, 0.40);
   },
   esculcar(r, a) {
     const g = Math.sin(a.reloj * 13);
-    r.y = -0.03;
+    r.y = -0.035;
     r.poner(TORSO, 0.42, 0, 0);
     r.poner(CABEZA, 0.10, g * 0.12, 0);
-    r.poner(BRAZO_I, -1.15 + g * 0.3, 0, -0.1);
-    r.poner(BRAZO_D, -1.15 - g * 0.3, 0, 0.1);
+    r.poner(BRAZO_I, -0.70 + g * 0.2, 0, -0.25);
+    r.poner(BRAZO_D, -0.70 - g * 0.2, 0, 0.25);
+    r.poner(PIERNA_I, -0.30, 0, 0);
+    r.poner(PIERNA_D, -0.30, 0, 0);
+    r.doblar(0.80 + g * 0.3, 0.80 - g * 0.3, 0.55, 0.55);
   },
   comer(r, a) {
     const g = Math.max(0, Math.sin(a.reloj * 7));
     r.poner(TORSO, 0.08, 0, 0);
     r.poner(CABEZA, 0.12 - g * 0.1, 0, 0);
-    r.poner(BRAZO_I, -0.5, 0, -0.1);
-    r.poner(BRAZO_D, -1.1 - g * 1.0, 0, 0.35);
+    r.poner(BRAZO_I, -0.25, 0, -0.15);
+    r.poner(BRAZO_D, -0.55 - g * 0.35, 0, 0.35);
+    r.doblar(0.80, 0.70 + g * 1.10, 0.03, 0.03);
   },
   dormir(r, a) {
     r.acostado = 1;
     r.y = Math.sin(a.reloj * 1.6) * 0.012;
-    r.poner(BRAZO_I, 0.05, 0, 0.08);
-    r.poner(BRAZO_D, 0.05, 0, -0.08);
+    r.poner(BRAZO_I, 0.05, 0, 0);
+    r.poner(BRAZO_D, 0.05, 0, 0);
+    r.doblar(0.25, 0.25, 0, 0);
   },
   rendido(r, a) {
     const g = Math.sin(a.reloj * 9) * 0.05;
     r.poner(TORSO, -0.06, 0, g);
     r.poner(CABEZA, 0.18, 0, -g);
-    r.poner(BRAZO_I, -0.2, 0, 2.6);
-    r.poner(BRAZO_D, -0.2, 0, -2.6);
+    r.poner(BRAZO_I, -0.1, 0, 1.35);
+    r.poner(BRAZO_D, -0.1, 0, -1.35);
+    r.doblar(0, 0, 0.10, 0.10);
+    r.poner(CODO_I, 0, 0, 1.25);
+    r.poner(CODO_D, 0, 0, -1.25);
   },
   festejar(r, a) {
     const s = Math.abs(Math.sin(a.reloj * 6));
     r.y = s * 0.22;
     r.poner(CABEZA, -0.15, 0, 0);
-    r.poner(BRAZO_I, 0, 0, 2.2 + s * 0.5);
-    r.poner(BRAZO_D, 0, 0, -2.2 - s * 0.5);
-    r.poner(PIERNA_I, 0, 0, s * 0.25);
-    r.poner(PIERNA_D, 0, 0, -s * 0.25);
+    r.poner(PIERNA_I, -s * 0.45, 0, s * 0.18);
+    r.poner(PIERNA_D, -s * 0.10, 0, -s * 0.18);
+    r.poner(BRAZO_I, 0, 0, 1.75 + s * 0.4);
+    r.poner(BRAZO_D, 0, 0, -1.75 - s * 0.4);
+    r.doblar(0, 0, s * 0.95, s * 0.75);
+    r.poner(CODO_I, 0, 0, 0.75 - s * 0.5);
+    r.poner(CODO_D, 0, 0, -0.75 + s * 0.5);
   },
 };
 
@@ -114,6 +133,14 @@ class Postura {
     this.giros[hueso * 3] = x;
     this.giros[hueso * 3 + 1] = y;
     this.giros[hueso * 3 + 2] = z;
+  }
+
+  /** Codos (doblan hacia adelante) y rodillas (hacia atrás), en radianes. */
+  doblar(codoI, codoD, rodillaI, rodillaD) {
+    this.poner(CODO_I, -codoI, 0, 0);
+    this.poner(CODO_D, -codoD, 0, 0);
+    this.poner(RODILLA_I, rodillaI, 0, 0);
+    this.poner(RODILLA_D, rodillaD, 0, 0);
   }
 
   acercar(meta, parte) {
@@ -269,7 +296,7 @@ export class Reparto {
       a.eje.position.z = acostado * 0.95;           // al acostarse, la cabeza queda en la cabecera
       if (a.enMano) {                               // siempre de frente a la cámara, como están modelados
         a.cuerpo.updateWorldMatrix(true, true);
-        a.mano.position.copy(MANO).applyMatrix4(a.huesos[BRAZO_D].matrixWorld);
+        a.mano.position.copy(MANO).applyMatrix4(a.huesos[CODO_D].matrixWorld);
         a.mano.position.y -= 0.12;
       }
     }

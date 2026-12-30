@@ -117,7 +117,8 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 | Las mismas pruebas dentro de MicroPython | 342/342 |
 | Partida completa en pantalla: túnel (vertical) y malla (horizontal) | Ganadas las dos |
 | Red con PeerJS entre 4 páginas, servidor de señales local | 28/28 |
-| Partida en grupo en 4 páginas, usando la pantalla | 34/34 |
+| Partida en grupo en 4 páginas, usando la pantalla | 32/33 en Windows (2.1.0 y 2.0.1 por igual): al retomar una partida de grupo guardada no aparece «Crear una sala»; por revisar |
+| Costo de dibujar los 17 personajes a la vez, 2.1.0 frente a 2.0.1 (Intel UHD 630) | 10,8 ms frente a 10,1 ms por cuadro (mediana de 3 tandas) |
 | Equilibrio en grupo: 2, 3 y 4 jugadores, 16 semillas por ruta | Ganadas 94 de 96; túnel 3–4 días, malla casi siempre 2–6 |
 | Corrimiento del invitado con 100 ms de ida y vuelta | Máximo 1,04 casillas; se corrige en 0,32 s |
 | Sin conexión en subcarpeta, con partida guardada | Bien; el modo en grupo avisa que no hay internet |
@@ -128,7 +129,7 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 
 ## 11. Entrega y mantenimiento
 - **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
-- **Versión:** 2.0.1, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
+- **Versión:** 2.1.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
 - **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
 - **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython, three.js, PeerJS y las tipografías están copiados en el repositorio. Lo único que depende de un tercero es encontrarse en grupo: si el servicio público de PeerJS cambia o cierra, ese modo deja de funcionar y el de un jugador sigue igual.
 
@@ -150,3 +151,6 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - 2026-12-30 — Si se va quien creó la sala, se acaba para todos — pasarle la partida a otro teléfono en caliente es complejo y frágil; a cambio, queda guardada y se puede seguir otro día.
 - 2026-12-30 — La puerta del fondo del pasillo se deja como atajo — premia explorar con la ganzúa.
 - 2026-12-30 — En el iPhone instalado, el alto sale de `screen` cuando a la página le falta solo la barra de estado, y en iOS 26 el HUD baja 24 px — una captura real mostró una franja vacía abajo y el HUD difuminado; falta confirmarlo en el teléfono.
+- 2026-12-30 — Presos y guardias con el cuerpo y los uniformes de una imagen de referencia — pedido expreso: caqui con naranja igual para todos los presos y jugadores, camuflado azul con gorra para los guardias.
+- 2026-12-30 — Rostros y detalles de la ropa pintados sobre el cuerpo — en relieve se veían extraños.
+- 2026-12-30 — Codos y rodillas articulados — las animaciones se veían robóticas. El límite por personaje sube de 5000 a 7000 triángulos.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .humano import HUESOS, Figura
+from .humano import DOBLEZ, HUESOS, Figura
 from .malla import RAIZ, unir
 
 FAMILIAS = ('escenario', 'muebles', 'decoracion', 'objetos', 'presos', 'guardias', 'ayudas')
@@ -172,7 +172,7 @@ def guardar(modelos: dict, destino: Path) -> int:
                           'caja': [round(float(x), 3) for x in (*p.min(0), *p.max(0))]}
         v0, i0 = v0 + len(v), i0 + i.size
         pos.append(v[:, :4]); nor.append(v[:, 4:8]); col.append(v[:, 8:12]); ind.append(i.reshape(-1))
-    huesos = [{'nombre': h, 'padre': list(HUESOS).index(p) if p else -1, 'pivote': q} for h, (p, q) in HUESOS.items()]
+    huesos = [{'nombre': h, 'padre': list(HUESOS).index(p) if p else -1, 'pivote': q, 'doblez': DOBLEZ.get(h, 0)} for h, (p, q) in HUESOS.items()]
     cabeza = json.dumps({'escala': ESCALA, 'vertices': v0, 'indices': i0, 'huesos': huesos, 'modelos': indice}).encode()
     cabeza += b' ' * (-(len(cabeza) + 4) % 8)
     datos = b''.join([len(cabeza).to_bytes(4, 'little'), cabeza,

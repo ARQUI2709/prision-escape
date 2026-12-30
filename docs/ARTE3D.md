@@ -7,7 +7,8 @@ No hay texturas: todo es forma + color por vértice.
 ```
 herramientas/arte3d/malla.py      primitivas y transformaciones (léelo entero antes de modelar)
 herramientas/arte3d/paleta.py     colores con nombre
-herramientas/arte3d/humano.py     esqueleto y cuerpo base de los personajes
+herramientas/arte3d/humano.py     esqueleto de los personajes
+herramientas/arte3d/uniforme.py   cuerpo, rostro pintado y uniformes de presos y guardias
 herramientas/arte3d/{escenario,muebles,decoracion,objetos,presos,guardias}.py   una familia por archivo
 herramientas/ver_modelos.py       fotografía modelos con la luz y la cámara del juego
 herramientas/generar_modelos.py   construye recursos/modelos.bin
@@ -52,7 +53,7 @@ modelo. Cárcel latinoamericana vivida, no estéril: pintura crema con zócalo v
 | Muebles, decoración pequeña | 1500 |
 | Decoración grande (bus, casa, torre) | 3500 |
 | Objetos | 1500 |
-| Personajes | 5000 |
+| Personajes | 7000 |
 
 ## Cómo revisar
 ```bash
@@ -104,10 +105,15 @@ DECORACION = (('ventana', 8, 7, 0), ...)     # (modelo, x, y, giro)  x, y en cas
 gruesas, legibles desde el sureste), `flecha` (apunta a +x, acostada, largo 0.6, gruesa), `moneda`, `campana`.
 
 ### presos
-`jugador`, `jugador2`, `jugador3`, `jugador4` (mismo uniforme, distinta persona y distinto acento de color: mostaza, verde agua, rosado, morado),
+`jugador`, `jugador2`, `jugador3`, `jugador4` (mismo uniforme caqui con naranja que los demás presos; los distinguen el pelo, los accesorios y el rostro),
 `efrain`, `mono`, `pecas`, `muela`, `nato`, `chucho`, `tuto`, `chela` (la tendera, no es presa).
 
 ### guardias
-`guardia_tapias`, `guardia_bermudez`, `guardia_quinones`, `guardia_pulido`, `guardia_rincon`: mismo uniforme azul, cinco personas distintas.
+`guardia_tapias`, `guardia_bermudez`, `guardia_quinones`, `guardia_pulido`, `guardia_rincon`: mismo camuflado azul con gorra, cinco personas distintas.
 
 Presos y guardias devuelven una `Figura` de `humano.py`: mismas medidas y pivotes, para que caminen con la misma animación.
+- **Detalles pintados, no pegados.** Rostro, solapas, bolsillos, botones, correa y medallas son figuras planas: `pintar` las lleva a la
+  cara y `calcar` a cualquier superficie. Solo tiene volumen el cuerpo, el pelo, lo que va en la cabeza y lo que cuelga o se lleva en la mano.
+- **Codos y rodillas.** El brazo y la pierna se modelan enteros; `escena/modelos.js` reparte sus vértices según `DOBLEZ`. Cerca de la
+  articulación hacen falta varios anillos (cada 0.025 a 0.04) para que doble en curva.
+- El pelo se modela a la medida de `CABEZA`; `uniforme` lo angosta junto con la cabeza.

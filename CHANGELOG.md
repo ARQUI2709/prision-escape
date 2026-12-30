@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 2.1.0 — sin publicar
+- Presos y guardias rediseñados: uniforme caqui con naranja para todos los presos, camuflado azul con gorra para los guardias, y rostros y detalles pintados.
+- Los personajes doblan codos y rodillas; todas las animaciones se rehicieron para usarlos.
+- Retratos, portada e íconos de la app con los personajes nuevos.
+
 ## 2.0.1 — sin publicar
 - En el iPhone instalado, el juego llega hasta el borde de abajo y el HUD queda por debajo de la zona que iOS 26 difumina.
 
