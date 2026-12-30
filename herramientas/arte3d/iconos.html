@@ -1,0 +1,335 @@
+<!DOCTYPE html><html lang="es"><meta charset="utf-8"><title>Retratos para la interfaz</title><body><p>Retratando…</p>
+<script type="module">
+// Retrata modelos con la luz del juego y fondo transparente. Lo abre herramientas/generar_iconos.py, que recibe cada foto.
+import * as T from '/motor/three.min.js';
+import { crearLuces, crearMaterial, crearUniformes, ELEVACION, HACIA_CAMARA } from '/escena/material.js';
+import { leerModelos } from '/escena/modelos.js';
+
+const HUESOS = ['cadera', 'torso', 'cabeza', 'brazo_izq', 'brazo_der', 'pierna_izq', 'pierna_der'];
+const q = new URLSearchParams(location.search);
+const LADO = Number(q.get('lado') || 640);
+const modelos = await leerModelos(await fetch(q.get('datos')));
+const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+r.outputColorSpace = T.SRGBColorSpace;
+r.toneMapping = T.NoToneMapping;
+r.shadowMap.enabled = true;
+r.shadowMap.type = T.PCFShadowMap;
+r.setPixelRatio(1);
+r.setClearColor(0, 0);
+
+const enviar = async (nombre, lienzo) => {
+  const foto = await new Promise((listo) => lienzo.toBlob(listo, 'image/png'));
+  await fetch(`/foto/${nombre}`, { method: 'POST', body: foto });
+};
+
+/** Malla de un modelo; si es una persona, con `pose` = { hueso: [x, y, z] } en radianes. */
+function malla(nombre, material, pose) {
+  const g = modelos.geometria(nombre);
+  if (!modelos.datos(nombre).figura) return new T.Mesh(g, material);
+  const huesos = modelos.huesos.map(({ pivote, padre }) => {
+    const h = new T.Bone(), base = padre < 0 ? [0, 0, 0] : modelos.huesos[padre].pivote;
+    h.position.set(pivote[0] - base[0], pivote[1] - base[1], pivote[2] - base[2]);
+    return h;
+  });
+  modelos.huesos.forEach(({ padre }, k) => { if (padre >= 0) huesos[padre].add(huesos[k]); });
+  const m = new T.SkinnedMesh(g, material);
+  m.add(huesos[0]);
+  m.bind(new T.Skeleton(huesos));
+  m.frustumCulled = false;
+  for (const [hueso, giro] of Object.entries(pose || {})) huesos[HUESOS.indexOf(hueso)].rotation.set(...giro);
+  return m;
+}
+
+function sombras(sol, alcance, puntos = 2048) {
+  sol.castShadow = true;
+  sol.shadow.mapSize.set(puntos, puntos);
+  sol.shadow.normalBias = 0.02;
+  Object.assign(sol.shadow.camera, { left: -alcance, right: alcance, bottom: -alcance, top: alcance, near: 1, far: 90 });
+  sol.shadow.camera.updateProjectionMatrix();
+}
+
+function retratar(objeto, camara, realce, haciaCamara) {
+  const antes = HACIA_CAMARA.clone();
+  HACIA_CAMARA.copy(haciaCamara);           // el borde de luz del material sigue a esta cámara
+  const u = crearUniformes(), escena = new T.Scene();
+  const luces = crearLuces(escena, u);
+  luces.poner(0);
+  sombras(luces.sol, 1.6);
+  const material = crearMaterial(u, { realce });
+  escena.add(objeto(material));
+  r.setSize(LADO, LADO, false);
+  r.clear();
+  r.render(escena, camara);
+  HACIA_CAMARA.copy(antes);
+  return r.domElement;
+}
+
+/** Objeto: la cámara del juego, encuadrado justo. */
+function retratarObjeto(nombre) {
+  const g = modelos.geometria(nombre), p = g.attributes.position, v = new T.Vector3();
+  const c = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  c.position.copy(HACIA_CAMARA).multiplyScalar(20);
+  c.lookAt(0, 0, 0);
+  c.updateMatrixWorld();
+  let [x0, y0, x1, y1] = [9, 9, -9, -9];
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(c.matrixWorldInverse);
+    x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+  }
+  const medio = Math.max(x1 - x0, y1 - y0) / 2 / 0.90, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  Object.assign(c, { left: cx - medio, right: cx + medio, top: cy + medio, bottom: cy - medio });
+  c.updateProjectionMatrix();
+  return retratar((m) => malla(nombre, m), c, 0.16, HACIA_CAMARA.clone());
+}
+
+/** Persona: busto de frente, con el cuerpo apenas de lado y la cara hacia quien mira. */
+function retratarPersona(nombre, desdeArriba = 0.10) {
+  const hacia = new T.Vector3(0, desdeArriba, 1).normalize();
+  const c = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 100);
+  const alto = modelos.datos(nombre).caja[4];
+  const medio = Math.max(0.47, (alto + 0.05 - 0.66) / 2);
+  Object.assign(c, { left: -medio, right: medio, top: medio, bottom: -medio });
+  c.updateProjectionMatrix();
+  const centro = new T.Vector3(0, 0.66 + medio, 0);
+  c.position.copy(hacia).multiplyScalar(20).add(centro);
+  c.lookAt(centro);
+  const pose = { torso: [0, 0.26, 0], cabeza: [0.02, -0.25, 0.05], brazo_izq: [0, 0, 0.10], brazo_der: [0, 0, -0.10] };
+  return retratar((m) => {
+    const cuerpo = malla(nombre, m, pose);
+    cuerpo.castShadow = cuerpo.receiveShadow = true;
+    return cuerpo;
+  }, c, 0.30, hacia);
+}
+
+// --- Escenas con perspectiva: portada e ícono de la app ---
+
+/** Cámara con perspectiva. three.min.js solo trae la ortográfica, así que se le cambia la proyección. */
+function camaraConFondo(desde, hacia, angulo) {
+  const c = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 100), t = 0.1 * Math.tan(angulo * Math.PI / 360);
+  c.projectionMatrix.makePerspective(-t, t, t, -t, 0.1, 100);
+  c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+  c.position.set(...desde);
+  c.lookAt(...hacia);
+  c.updateMatrixWorld();
+  return c;
+}
+
+/** Punto del mundo → fracción del cuadro (x, y desde arriba). */
+function enCuadro(c, x, y, z) {
+  const v = new T.Vector3(x, y, z).project(c);
+  return [v.x / 2 + 0.5, 0.5 - v.y / 2];
+}
+
+/** Una capa transparente. `piezas`: [modelo, x, z, giro en grados, extra]; `focos`: [x, z, radio, fuerza, color].
+    `extra.lleva`: objetos en la mano, vistos como en su ícono: { brazo, modelo, sube, gira, escala }. */
+function capa(lado, c, piezas, focos = [], { realce = 0.3, noche = 1, alcance = 8, tinte = 0 } = {}) {
+  HACIA_CAMARA.copy(c.position).normalize();
+  const u = crearUniformes(), escena = new T.Scene(), luces = crearLuces(escena, u);
+  luces.poner(noche, tinte);
+  sombras(luces.sol, alcance, 4096);
+  focos.forEach(([x, z, radio, fuerza, tono], i) => { u.uFocos.value[i].set(x, z, radio, fuerza); u.uFocoColor.value[i].set(tono); });
+  const material = crearMaterial(u, { realce });
+  for (const [modelo, x, z, giro = 0, extra = {}] of piezas) {
+    if (!modelos.tiene(modelo)) { console.warn(`Falta ${modelo}`); continue; }
+    const m = malla(modelo, material, extra.pose);
+    m.castShadow = m.receiveShadow = true;
+    const grupo = new T.Group();
+    grupo.add(m);
+    grupo.position.set(x, extra.y || 0, z);
+    grupo.rotation.set(extra.inclina || 0, giro * Math.PI / 180, extra.ladea || 0, 'YXZ');
+    grupo.scale.setScalar(extra.escala || 1);
+    escena.add(grupo);
+    grupo.updateMatrixWorld(true);
+    for (const { brazo, modelo: cosa, sube, gira, escala } of extra.lleva || []) {
+      if (!modelos.tiene(cosa)) continue;
+      const mano = m.skeleton.bones[HUESOS.indexOf(brazo)].localToWorld(new T.Vector3(0, -0.41 - sube, 0.02));
+      const objeto = malla(cosa, material), [x0, y0, z0, x1, y1, z1] = modelos.datos(cosa).caja;
+      objeto.position.set(-(x0 + x1) / 2, -(y0 + y1) / 2, -(z0 + z1) / 2);
+      objeto.castShadow = true;
+      const vista = new T.Group(), giro3 = new T.Group();
+      vista.rotation.set(ELEVACION * Math.PI / 180, 0, gira);         // de la cámara del juego a esta, que mira de frente
+      giro3.rotation.y = -Math.PI / 4;
+      vista.position.copy(mano);
+      vista.scale.setScalar(escala);
+      vista.add(giro3.add(objeto));
+      escena.add(vista);
+    }
+  }
+  r.setSize(lado, lado, false);
+  r.clear();
+  r.render(escena, c);
+  return r.domElement;
+}
+
+const azar = (() => { let n = 11; return () => { n = (n * 16807) % 2147483647; return n / 2147483647; }; })();
+
+function hacerPortada(L) {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = L;
+  const p = lienzo.getContext('2d');
+  const c = camaraConFondo([0.15, 0.72, 5.3], [0.12, 1.62, 0], 46);
+  const velo = (y0, y1, ...tonos) => {
+    const g = p.createLinearGradient(0, y0 * L, 0, y1 * L);
+    tonos.forEach((t, i) => g.addColorStop(i / (tonos.length - 1), t));
+    p.fillStyle = g;
+    p.fillRect(0, 0, L, L);
+  };
+  const halo = (x, y, radio, ...tonos) => {
+    const g = p.createRadialGradient(x * L, y * L, 0, x * L, y * L, radio * L);
+    tonos.forEach((t, i) => g.addColorStop(i / (tonos.length - 1), t));
+    p.fillStyle = g;
+    p.fillRect(0, 0, L, L);
+  };
+  // Cielo
+  velo(0, 0.72, '#141a3f', '#2a2f6b', '#5a4a86', '#b06a7a');
+  for (let i = 0; i < 90; i++) {
+    const t = 0.0009 + azar() * 0.0016;
+    p.fillStyle = `rgba(255,246,220,${0.35 + azar() * 0.6})`;
+    p.beginPath();
+    p.arc(azar() * L, azar() * 0.46 * L, t * L, 0, 7);
+    p.fill();
+  }
+  const luna = [0.335, 0.292];
+  halo(...luna, 0.26, 'rgba(255,238,190,.55)', 'rgba(255,222,170,.14)', 'rgba(255,222,170,0)');
+  p.fillStyle = '#fff1c9';
+  p.beginPath();
+  p.arc(luna[0] * L, luna[1] * L, 0.05 * L, 0, 7);
+  p.fill();
+  p.fillStyle = 'rgba(214,180,130,.35)';
+  for (const [dx, dy, t] of [[-0.016, -0.014, 0.011], [0.018, 0.010, 0.015], [-0.010, 0.023, 0.007], [0.024, -0.021, 0.006]]) {
+    p.beginPath();
+    p.arc((luna[0] + dx) * L, (luna[1] + dy) * L, t * L, 0, 7);
+    p.fill();
+  }
+  // El barrio en la ladera
+  const barrio = [];
+  const casas = ['casa_plancha_0', 'casa_terraza_1', 'casa_zinc_2', 'casa_plancha_2', 'casa_zinc_0', 'casa_terraza_2', 'casa_plancha_1', 'casa_zinc_1'];
+  for (let fila = 0; fila < 3; fila++) {
+    for (let i = 0; i < 9; i++) {
+      const x = (i - 4) * 3.2 + (fila % 2) * 1.5;
+      barrio.push([casas[(i * 3 + fila * 5) % casas.length], x, -17 - fila * 2.6, 0, { y: -1.6 + fila * 1.5 + Math.abs(x) * 0.16 }]);
+    }
+  }
+  p.drawImage(capa(L, c, barrio, [[-7, -17, 9, 0.5, '#ffb870'], [7, -18, 9, 0.5, '#ffb870']], { alcance: 20 }), 0, 0);
+  velo(0.32, 0.72, 'rgba(70,58,130,0)', 'rgba(96,70,132,.42)', 'rgba(120,78,120,.52)');
+  // Patio, torre y edificio
+  const patio = [];
+  for (let x = -7; x <= 7; x++) {
+    for (let z = -9; z <= 0; z++) patio.push([`piso_patio_${(x * 7 + z * 3 & 7) === 0 ? 1 : 0}`, x, z]);
+    patio.push(['muro_5', x, -9.4]);
+  }
+  patio.push(['letrero_patio4', -2.2, -8.88], ['ventana_prendida', -4.6, -8.88], ['ventana_prendida', 0.6, -8.88], ['ventana_prendida', 5, -8.88]);
+  patio.push(['torre', 1.95, -4.2, -82], ['tablero_aro', -4, -8.8], ['banca_patio_izq', -2.4, -4.4, 20], ['banca_patio_der', -1.45, -4.75, 20]);
+  patio.push(['marca_interrogacion', -2.62, -2.3, -45, { y: 1.72 }], ['guardia_bermudez', -2.62, -2.3, -50, { pose: { brazo_der: [-1.35, 0, 0], torso: [0.1, 0, 0], cabeza: [0, 0.25, 0], pierna_izq: [-0.35, 0, 0], pierna_der: [0.35, 0, 0] } }]);
+  p.drawImage(capa(L, c, patio, [[1.95, -4.2, 3.4, 0.55, '#ffcf8a'], [-2.9, -2.0, 2.4, 0.95, '#ffe6a8'], [-2.5, -9, 4, 0.5, '#ffc27a'], [4, -9, 3, 0.4, '#ffc27a']], { realce: 0.5 }), 0, 0);
+  velo(0.42, 0.85, 'rgba(60,54,120,0)', 'rgba(60,54,120,.26)', 'rgba(60,54,120,0)');
+  // Haz del reflector
+  p.globalCompositeOperation = 'lighter';
+  p.filter = `blur(${L / 340}px)`;
+  const foco = enCuadro(c, 1.12, 3.02, -4.0);
+  const haz = p.createLinearGradient(foco[0] * L, foco[1] * L, 0.02 * L, 0.60 * L);
+  haz.addColorStop(0, 'rgba(255,236,175,.90)');
+  haz.addColorStop(0.3, 'rgba(255,226,150,.52)');
+  haz.addColorStop(1, 'rgba(255,220,140,.22)');
+  p.fillStyle = haz;
+  p.beginPath();
+  p.moveTo(foco[0] * L, (foco[1] - 0.012) * L);
+  p.lineTo(-0.1 * L, 0.54 * L);
+  p.lineTo(-0.1 * L, 0.84 * L);
+  p.lineTo(foco[0] * L, (foco[1] + 0.014) * L);
+  p.fill();
+  p.filter = 'none';
+  halo(...foco, 0.13, 'rgba(255,240,190,.95)', 'rgba(255,220,140,.30)', 'rgba(255,220,140,0)');
+  p.globalCompositeOperation = 'source-over';
+  // Malla cortada y pasto de afuera
+  const malla_ = [];
+  for (let x = -6; x <= 6; x++) malla_.push([x === -1 ? 'malla_cortada' : 'malla_10', x, 0.55]);
+  for (let x = -5; x <= 5; x++) for (let z = 1; z <= 5; z++) malla_.push([`piso_afuera_${(x + z * 3 & 3) === 0 ? 1 : 0}`, x, z]);
+  malla_.push(['aviso_fugarse', 1.05, 0.63], ['matorral', -1.75, 1.6], ['piedras', 1.9, 2.0, 40], ['perro', 1.2, 1.55, 200]);
+  p.drawImage(capa(L, c, malla_, [[-0.1, 1.6, 2.6, 0.75, '#ffd9a0']], { realce: 0.45 }), 0, 0);
+  // El que se fuga
+  const pose = {
+    cadera: [0, 0.1, 0], torso: [0.12, -0.18, -0.04], cabeza: [-0.10, 0.12, 0.10],
+    brazo_izq: [-0.75, 0, 0.35], brazo_der: [-2.5, 0, -0.42], pierna_izq: [-0.85, 0, 0.05], pierna_der: [0.55, 0, -0.05],
+  };
+  p.drawImage(capa(L, c, [['jugador', 0.06, 2.05, 4, {
+    pose, y: 0.05, lleva: [{ brazo: 'brazo_der', modelo: 'obj_cortafrio', sube: 0.10, gira: 0.35, escala: 0.62 }],
+  }]], [[0.05, 2.2, 2.4, 0.85, '#ffd9a0']], { realce: 0.75, noche: 0.55 }), 0, 0);
+  return lienzo;
+}
+
+/** Ícono de la app: la cara asomada entre barrotes doblados, con el reflector detrás.
+    `margen` deja aire alrededor para los teléfonos que recortan el ícono en círculo. */
+function hacerIconoApp(L, margen) {
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = L;
+  const p = lienzo.getContext('2d');
+  const fondo = p.createLinearGradient(0, 0, 0, L);
+  fondo.addColorStop(0, '#33397f');
+  fondo.addColorStop(1, '#171d48');
+  p.fillStyle = fondo;
+  p.fillRect(0, 0, L, L);
+  p.translate(margen * L, margen * L);
+  p.scale(1 - 2 * margen, 1 - 2 * margen);
+  // Reflector
+  const luz = p.createRadialGradient(0.5 * L, 0.46 * L, 0.1 * L, 0.5 * L, 0.5 * L, 0.45 * L);
+  luz.addColorStop(0, '#ffe49a');
+  luz.addColorStop(1, '#f0b13c');
+  p.shadowColor = 'rgba(255,205,110,.75)';
+  p.shadowBlur = 0.07 * L;
+  p.fillStyle = luz;
+  p.beginPath();
+  p.arc(0.5 * L, 0.5 * L, 0.425 * L, 0, 7);
+  p.fill();
+  p.shadowColor = 'transparent';
+  // El preso
+  const busto = 1.06 * L;
+  p.drawImage(retratarPersona('jugador', -0.10), (L - busto) / 2, 0.09 * L, busto, busto);
+  // Barrotes: capas cada vez más angostas para que se vean redondos. Pasan de largo por si el margen los muestra.
+  const barrote = (arriba, medio) => {
+    const camino = new Path2D();
+    camino.moveTo(arriba * L, -0.5 * L);
+    camino.lineTo(arriba * L, 0);
+    camino.bezierCurveTo(arriba * L, 0.22 * L, medio * L, 0.24 * L, medio * L, 0.52 * L);
+    camino.bezierCurveTo(medio * L, 0.80 * L, arriba * L, 0.80 * L, arriba * L, 1.02 * L);
+    camino.lineTo(arriba * L, 1.5 * L);
+    for (const [tono, ancho, dx] of [['rgba(20,16,44,.35)', 0.098, 0.012], ['#2b2a4d', 0.088, 0], ['#454471', 0.066, -0.006], ['#6b6a9c', 0.036, -0.013], ['#a9a8d0', 0.011, -0.019]]) {
+      p.save();
+      p.translate(dx * L, 0);
+      p.strokeStyle = tono;
+      p.lineWidth = ancho * L;
+      p.stroke(camino);
+      p.restore();
+    }
+  };
+  barrote(0.245, 0.115);
+  barrote(0.755, 0.885);
+  // Las manos que los doblaron
+  for (const [x, lado] of [[0.118, 1], [0.882, -1]]) {
+    for (let dedo = 0; dedo < 4; dedo++) {
+      const y = (0.655 + dedo * 0.052) * L, cx = (x + lado * dedo * 0.007) * L;
+      const piel = p.createLinearGradient(0, y - 0.03 * L, 0, y + 0.03 * L);
+      piel.addColorStop(0, '#d08a55');
+      piel.addColorStop(1, '#9a5a35');
+      p.fillStyle = piel;
+      p.strokeStyle = 'rgba(80,38,26,.55)';
+      p.lineWidth = 0.005 * L;
+      p.beginPath();
+      p.roundRect(cx - 0.066 * L, y - 0.027 * L, 0.132 * L, 0.054 * L, 0.027 * L);
+      p.fill();
+      p.stroke();
+    }
+  }
+  return lienzo;
+}
+
+for (const nombre of (q.get('retratos') || '').split(',').filter((n) => n && modelos.tiene(n))) {
+  await enviar(nombre, modelos.datos(nombre).figura ? retratarPersona(nombre) : retratarObjeto(nombre));
+}
+if (q.has('portada')) await enviar('portada', hacerPortada(Number(q.get('portada'))));
+if (q.has('app')) {
+  await enviar('app', hacerIconoApp(LADO, 0));
+  await enviar('app-maskable', hacerIconoApp(LADO, 0.11));
+}
+document.title = 'listo';
+</script></html>

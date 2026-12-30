@@ -10,32 +10,32 @@
 .letra-menuda { font-size: 16px; line-height: 1.45; }
 .letra-menuda li { position: relative; padding-left: 18px; font-size: 15px; line-height: 1.4; }
 .letra-menuda li + li { margin-top: 7px; }
-.letra-menuda li::before { content: ''; position: absolute; left: 0; top: 7px; width: 8px; height: 8px; background: var(--ladrillo); }
+.letra-menuda li::before { content: ''; position: absolute; left: 0; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: var(--ladrillo); }
 
 /* Campos: con menos de 16 px iOS amplía la página, y con user-select: none (lo pone estilo.css) no deja escribir. */
 .campo { display: block; }
-.campo span { display: block; margin-bottom: 6px; font: 700 19px/1.1 var(--letrero); }
+.campo span { display: block; margin-bottom: 6px; font: 400 17px/1.1 var(--letrero); }
 .campo input {
   display: block;
   width: 100%;
   height: 52px;
   margin: 0;
   padding: 4px 12px;
-  border: 2px solid var(--tinta);
-  border-radius: 0;
+  border: 0;
+  border-radius: 15px;
   background: #fffaf0;
+  box-shadow: inset 0 0 0 2.5px #cdb98a, inset 0 5px 6px rgba(94, 68, 30, .16);
   color: var(--tinta);
-  font: 700 22px/1.2 var(--letrero);
+  font: 700 20px/1.2 var(--parrafo);
   -webkit-appearance: none;
   appearance: none;
   -webkit-user-select: text;
   user-select: text;
   touch-action: manipulation;
 }
-#panel .campo input:focus { outline: 3px solid var(--mostaza); outline-offset: 0; }
-/* El código va en letra corriente: en la del letrero, la T parece una flecha y hay que poder dictarlo. */
+#panel .campo input:focus { outline: 3px solid var(--mostaza); outline-offset: 1px; }
 .campo input.codigo { font: 700 30px/1.2 var(--parrafo); letter-spacing: .28em; text-align: center; text-indent: .28em; text-transform: uppercase; }
-.sala form { padding-top: 18px; border-top: 2px dashed rgba(29, 27, 38, .35); }
+.sala form { padding-top: 18px; border-top: 2.5px dotted var(--raya); }
 .enlace {
   display: block;
   min-height: 44px;
@@ -56,6 +56,8 @@
   height: 78px;
   background: linear-gradient(#0000 0 49%, rgba(0, 0, 0, .45) 49% 51%, #0000 51%) var(--tinta);
   color: #f2bd4d;
+  border-radius: 14px;
+  box-shadow: 0 5px 0 #13121b, 0 9px 12px rgba(42, 30, 46, .3);
   font: 700 50px/1 var(--parrafo);
 }
 .placas { display: grid; gap: 7px; }
@@ -64,22 +66,24 @@
   grid-template-columns: 34px 1fr auto;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: 46px;
+  overflow: hidden;
   padding-right: 12px;
+  border-radius: 14px;
   background: var(--noche);
   color: var(--crema);
-  font: 700 20px/1.1 var(--letrero);
+  font: 700 17px/1.1 var(--parrafo);
 }
-.placas b { align-self: stretch; display: grid; place-items: center; background: var(--crema-sucia); color: var(--tinta); border: 2px solid var(--noche); }
+.placas b { align-self: stretch; display: grid; place-items: center; background: var(--crema-sucia); color: var(--tinta); font: 400 19px/1 var(--letrero); }
 .placas span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .placas small { font: 500 13px/1.2 var(--parrafo); text-align: right; }
-.placas .vacia { background: none; box-shadow: inset 0 0 0 2px rgba(29, 27, 38, .3); color: #5a5443; font-weight: 400; }
-.placas .vacia b { background: none; border-color: #0000; }
+.placas .vacia { background: none; outline: 2.5px dashed #cdb98a; outline-offset: -3px; color: #5a5443; font-weight: 500; }
+.placas .vacia b { background: none; }
 .placas .caida { background: var(--ladrillo-hondo); }
 .orden { padding: 12px 0; font-size: 16px; text-align: center; }
 
 /* Llamando: una luz de reflector que va y viene */
-.llamando { height: 14px; overflow: hidden; background: var(--noche); }
+.llamando { height: 14px; overflow: hidden; border-radius: 9px; background: var(--noche); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .5); }
 .llamando i { display: block; width: 30%; height: 100%; background: linear-gradient(90deg, #0000, var(--mostaza), #0000); animation: buscar 1.5s ease-in-out infinite alternate; }
 @keyframes buscar { from { transform: translateX(-40%); } to { transform: translateX(275%); } }
 .sala .motivo { padding: 4px 0; }
@@ -91,14 +95,14 @@
 
 @media (orientation: landscape) {
   .sala .cuerpo > * + * { margin-top: 0; }
-  .sala form { padding: 0 0 0 20px; border-top: 0; border-left: 2px dashed rgba(29, 27, 38, .35); }
+  .sala form { padding: 0 0 0 20px; border-top: 0; border-left: 2.5px dotted var(--raya); }
   .sala .nota-pie { grid-column: 1 / -1; margin: -8px 0 -14px; }
   .sala .columna > * + * { margin-top: 11px; }
   .sala p.codigo b { width: 60px; height: 68px; font-size: 44px; }
   .placas { grid-template-columns: 1fr 1fr; }
   .placas li { grid-template-columns: 30px 1fr; gap: 0 9px; min-height: 48px; }
   .placas b { grid-row: 1 / 3; }
-  .placas span { font-size: 18px; }
+  .placas span { font-size: 16px; }
   .placas small { text-align: left; margin-top: -10px; }
   .placas small:empty { display: none; }
   .placas li:not(:has(small:not(:empty))) span { grid-row: 1 / 3; }
@@ -149,7 +153,7 @@
 .grupo .columna > * + * { margin-top: 12px; }
 #hud.mirando [data-juego="bolso"] { display: none; }       /* en el calabozo o ya libre no hay qué usar */
 @media (orientation: landscape) {
-  .hoja.informe .gavilla { grid-template-columns: 1fr 1fr; }
+  .hoja.informe .gavilla, .hoja.salida .gavilla { grid-template-columns: 1fr 1fr; }
   .hoja.pausa.grupo { max-width: 720px; }
   .hoja.pausa.grupo .botonera { grid-column: auto; display: flex; }
   .hoja.pausa.grupo .nota-pie { font-size: 13px; }

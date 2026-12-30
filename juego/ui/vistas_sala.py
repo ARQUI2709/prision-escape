@@ -41,7 +41,7 @@ def elegir(nombre: str, codigo: str, error_nombre: str = '', error_codigo: str =
               '<button type="submit" class="boton" data-accion="sala:entrar">Entrar a la sala</button></form>'
               '<p class="nota-pie">Se conectan por PeerJS: los demás pueden ver tu IP.'
               '<button type="button" class="enlace" data-accion="sala:volver">Volver al título</button></p>')
-    return _hoja('sala elegir', 'Fuga en combo', 'De 2 a 4, cada uno en su teléfono', cuerpo, False)
+    return _hoja('sala elegir', 'Fuga en grupo', 'De 2 a 4, cada uno en su teléfono', cuerpo, False)
 
 
 def conectando(sala) -> str:
