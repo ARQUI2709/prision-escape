@@ -65,3 +65,108 @@ VICTORIA = {
     'malla': 'Un último corte, un rasguño en el pantalón y campo abierto. Atrás quedaron los reflectores dando vueltas.',
 }
 NOMBRES_RUTA = {'tunel': 'El túnel', 'malla': 'La malla'}
+
+# Acciones: (texto del botón, texto mientras se hace)
+ACCIONES = {
+    'esculcar': ('Esculcar', 'Esculcando…'),
+    'escondite': ('Escondite', ''),
+    'dormir': ('Dormir', ''),
+    'poner_muneco': ('Poner muñeco', ''),
+    'quitar_muneco': ('Quitar muñeco', ''),
+    'comer': ('Comer', ''),
+    'trabajar': ('Trabajar', 'Trabajando…'),
+    'hablar': ('Hablar', ''),
+    'comprar': ('Comprar', ''),
+    'ganzua': ('Abrir puerta', 'Forzando…'),
+    'cortar': ('Cortar malla', 'Cortando…'),
+    'picar': ('Picar piso', 'Picando…'),
+    'tapar': ('Tapar hueco', ''),
+    'destapar': ('Destapar', ''),
+    'bajar': ('Bajar', ''),
+    'subir': ('Subir', ''),
+    'cavar': ('Cavar', 'Cavando…'),
+    'salir': ('Salir', ''),
+}
+
+# Por qué no se puede hacer algo (aparece junto a la acción)
+BLOQUEOS = {
+    'pala': 'Necesitas una pala',
+    'tapete': 'Necesitas un tapete',
+    'muneco': 'Necesitas un muñeco',
+    'ganzua': 'Necesitas una ganzúa',
+    'cortafrio': 'Necesitas un cortafrío',
+    'cansado': 'Estás muy cansado: come algo',
+    'vacio': 'Ya lo esculcaste hoy',
+    'no_es_noche': 'Solo se duerme de noche',
+    'buscado': 'Te están buscando',
+    'hueco_abierto': 'Tapa el hueco primero',
+    'bolso_lleno': 'No te cabe nada más',
+    'no_hay_comida': 'No es hora de comer',
+    'ya_comiste': 'Ya comiste',
+    'no_hay_trabajo': 'No es hora de trabajar',
+    'cuota': 'Ya hiciste las piezas de hoy',
+    'tienda_cerrada': 'Vuelve en patio o tiempo libre',
+    'roca': 'Hay una roca: rodéala',
+    'borde': 'Por ahí no hay nada',
+    'torres': 'De día te ven desde las torres',
+}
+
+MENSAJES = {
+    'encontraste': 'Encontraste: {}',
+    'no_cabe': 'Bolso lleno. Se queda: {}',
+    'fabricaste': 'Armaste: {}',
+    'faltan': 'Te faltan ingredientes',
+    'compraste': 'Compraste: {}',
+    'sin_pesos': 'No te alcanza',
+    'escondite_lleno': 'El escondite está lleno',
+    'bolso_lleno': 'El bolso está lleno',
+    'comiste': 'Buen provecho',
+    'repuesto': 'Recuperaste energía',
+    'sin_hambre': 'No te hace falta: estás lleno de energía',
+    'no_se_usa': '{}: se usa en su sitio, no desde el bolso',
+    'botaste': 'Botaste: {}',
+    'se_gasto': 'Se dañó: {}',
+    'pago': 'Pieza {} de {}: +{} pesos',
+    'cuota': 'Cuota cumplida: sospechan menos de ti',
+    'sin_tapete': 'Ojo: sin tapete, la ronda verá el hueco',
+    'hueco_listo': 'El hueco está abierto',
+    'tapado': 'Hueco tapado: parece piso',
+    'luz': 'Bajo tierra sale luz: ¡ya casi!',
+    'muneco': 'El muñeco duerme por ti',
+    'requisa_hueco': 'Requisa: rellenaron el hueco',
+    'requisa_muneco': 'Requisa: se llevaron el muñeco',
+    'ronda_vacia': '¡La ronda vio tu cama vacía!',
+    'ronda_hueco': '¡La ronda vio el hueco!',
+    'cierre': 'Cerraron las celdas con llave',
+    'falta': 'Faltaste a: {}. Sospechan de ti',
+    'corte_visto': 'Repararon la malla y andan alerta',
+    'persecucion': '¡Te corretean! Piérdete de vista',
+    'perdido': 'Te perdieron el rastro',
+    'amanecer': 'Día {}. A formar',
+}
+
+# Guía de la flecha
+OBJETIVOS = {
+    'pasillo': 'Al conteo, en el pasillo', 'comedor': 'Al comedor', 'taller': 'Al taller',
+    'patio': 'Al patio', 'celda_propia': 'A tu celda', 'barra': 'Come en la barra',
+    'banco': 'Haz piezas en un banco', 'chaza': 'Compra donde Doña Chela', 'cama': 'Duerme en tu cama',
+    'subir': 'Sube: te van a extrañar', 'cavar': 'Cava hasta pasar el muro', 'salir': '¡Sal de aquí!',
+}
+
+# Pasos del plan, en el orden en que los cuenta juego/nucleo/guia.py
+PASOS_TUNEL = (
+    'Arma una pala: cuchara, palo y cinta',
+    'Arma un tapete falso: cartón y cinta',
+    'Arma un muñeco: cobija, media y jabón',
+    'Abre el hueco en el piso flojo de tu celda',
+    'De noche, con el muñeco en la cama, cava hasta pasar el muro',
+    'Sal al otro lado',
+)
+PASOS_MALLA = (
+    'Arma una ganzúa: alambre y lima',
+    'Arma un cortafrío: tijeras, tubo y cinta',
+    'Arma un muñeco y déjalo en la cama',
+    'De noche, abre tu celda con la ganzúa',
+    'Corta la malla del patio, lejos de los reflectores',
+    'Corta la malla de afuera y corre',
+)

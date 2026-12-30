@@ -37,10 +37,10 @@ RECETAS = (
 BOTIN = {
     'celda_ajena': ('media', 'jabon', 'cinta', 'tinto', 'cuchara', 'lima', 'carton', 'arepa', 'cobija'),
     'guardias': ('lima', 'tijeras', 'alambre', 'tinto', 'ganzua', 'tubo'),
-    'lavanderia': ('cobija', 'jabon', 'tijeras', 'media', 'palo'),
+    'lavanderia': ('cobija', 'jabon', 'tijeras', 'media', 'palo', 'media', 'jabon', 'cobija', 'palo'),
     'comedor': ('cuchara', 'carton', 'cuchara'),
     'cocina': ('palo', 'carton', 'arepa', 'cuchara', 'palo'),
-    'taller': ('alambre', 'tubo', 'cinta', 'lima', 'cinta', 'palo'),
+    'taller': ('alambre', 'tubo', 'cinta', 'lima', 'cinta', 'palo', 'carton', 'palo', 'tinto'),
     'caneca': ('carton', 'media', 'palo', 'carton', 'alambre', 'jabon'),
 }
 
