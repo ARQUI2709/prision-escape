@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Fuga del Patio 4</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Juego de fuga en pixel art: cumple la rutina, arma tus herramientas y escápate del Patio 4.">
+<meta name="theme-color" content="#141a33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Patio 4">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="recursos/iconos/icono-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="recursos/iconos/icono-32.png">
+<link rel="stylesheet" href="pwa/cascara.css">
+<link rel="stylesheet" href="pwa/estilo.css">
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="interfaz"></div>
+<div id="carga" role="status">
+  <p id="carga-titulo">Fuga del Patio 4</p>
+  <div id="carga-barra"><i id="carga-avance"></i></div>
+  <p id="carga-texto">Abriendo la reja…</p>
+  <button id="carga-boton" type="button" hidden>Reintentar</button>
+</div>
+<button id="actualizar" type="button" hidden>Hay una versión nueva. Toca para actualizar</button>
+<noscript>Este juego necesita JavaScript activado.</noscript>
+<script type="module" src="pwa/arranque.js"></script>
+</body>
+</html>

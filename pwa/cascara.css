@@ -1,0 +1,47 @@
+/* Pantalla de carga y avisos de la cáscara. El resto del diseño está en estilo.css */
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #141a33;
+  color: #f3e6c4;
+  font-family: system-ui, -apple-system, sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+#carga {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: #141a33;
+  text-align: center;
+}
+#carga[hidden], #actualizar[hidden], #carga-boton[hidden] { display: none; }
+#carga p { margin: 0; max-width: 34ch; line-height: 1.45; }
+#carga-titulo { font-size: 26px; font-weight: 700; color: #e0a52e; }
+#carga-barra { width: min(240px, 60vw); height: 10px; border: 2px solid #f3e6c4; padding: 2px; box-sizing: content-box; }
+#carga-avance { display: block; width: 0; height: 100%; background: #e0a52e; }
+#carga-boton, #actualizar {
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 2px solid #1d1b26;
+  background: #e0a52e;
+  color: #1d1b26;
+  font: 700 16px system-ui, -apple-system, sans-serif;
+}
+#actualizar {
+  position: fixed;
+  z-index: 90;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
+}
