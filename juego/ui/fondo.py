@@ -19,6 +19,7 @@ PISO_ZONA = {
     'transito': 'pasillo', 'lavanderia': 'lavanderia', 'comedor': 'comedor', 'cocina': 'cocina', 'taller': 'taller',
     'patio': 'patio',
 }
+PISOS_LIBRES = ('celda', 'taller', 'tierra', 'afuera', 'patio')
 # Cuánto baja cada muro cuando le tapa la vista al jugador
 CADA_PUNTAL = 3
 HUNDE_MURO, HUNDE_EXTERIOR, HUNDE_TORRE = 1.02, 1.82, 5.0
@@ -57,6 +58,11 @@ def _pisos_por_casilla() -> list:
 def _con_detalle(x: int, y: int) -> int:
     """1 en unas pocas casillas, siempre las mismas: allí el piso tiene grieta, mancha o mata."""
     return 1 if (x * 73 + y * 151 + x * y * 7) % 23 < 4 else 0
+
+
+def _giro_piso(piso: str, x: int, y: int) -> int:
+    """Gira las casillas para que las grietas y las matas no se repitan. Las baldosas de cuadros solo dan media vuelta."""
+    return (x * 31 + y * 17 + x * y * 5) % 4 * 90 if piso in PISOS_LIBRES else (x * 13 + y * 7) % 2 * 180
 
 
 def _letras_planta() -> str:
@@ -180,7 +186,8 @@ class Fondo:
         if letra == 'H':
             self._poner('piso', x, y, self.hueco)
             return
-        self._poner('piso', x, y, 'piso_%s_%d' % (self.pisos[y * ANCHO + x], _con_detalle(x, y)))
+        piso = self.pisos[y * ANCHO + x]
+        self._poner('piso', x, y, 'piso_%s_%d' % (piso, _con_detalle(x, y)), _giro_piso(piso, x, y))
         if letra == '=':
             self._armar_malla(x, y)
         elif letra in PUERTAS:

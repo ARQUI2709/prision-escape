@@ -201,7 +201,7 @@ def piso_guardias(v):
 def piso_patio(v):
     base = mezclar('concreto_claro', 'arena', 0.45)
     verde = mezclar('pasto', base, 0.30)
-    piso = _rect(-0.5, -0.5, 0.5, 0.5, 0, base) + _juntas((), 0.045, mezclar('pasto_seco', base, 0.35))
+    piso = _rect(-0.5, -0.5, 0.5, 0.5, 0, base) + _juntas((), 0.045, mezclar('pasto_seco', base, 0.62))
     piso += _mata(-0.5 + 0.02, 0.18, 0.09, DETALLE, verde, 5, 3).deformar(lambda x, y, z: (np.maximum(x, -0.5), y, z))
     if v:
         grieta = [(-0.40, 0.5), (-0.24, 0.24), (0.02, 0.12), (0.18, -0.14), (0.42, -0.22)]
