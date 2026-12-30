@@ -44,6 +44,29 @@ async function copiarJuego(mp, { version, python }) {
   }));
 }
 
+// Instalada en el iPhone, la página mide de menos justo lo que ocupa la barra de estado y deja una franja
+// vacía abajo. Si falta solo eso, se usa el alto real de la pantalla.
+const FALTANTE_MAXIMO = 70;
+function ajustarAlto() {
+  if (navigator.standalone !== true) return;
+  const vertical = matchMedia('(orientation: portrait)').matches;
+  // En iOS, screen no cambia al girar.
+  const lados = [screen.width, screen.height].sort((a, b) => a - b);
+  const [ancho, alto] = vertical ? lados : [lados[1], lados[0]];
+  const falta = alto - innerHeight;
+  const estilo = document.documentElement.style;
+  if (innerWidth === ancho && falta > 0 && falta <= FALTANTE_MAXIMO) estilo.setProperty('--alto', alto + 'px');
+  else estilo.removeProperty('--alto');
+}
+
+function prepararPantalla() {
+  // anchor-name llegó a Safari con iOS 26, la versión que difumina bajo la barra de estado.
+  const difumina = navigator.standalone === true && CSS.supports('anchor-name: --a');
+  document.documentElement.classList.toggle('barra-difusa', difumina);
+  ajustarAlto();
+  addEventListener('resize', ajustarAlto);
+}
+
 function conectar(app) {
   // Se guardan los métodos una sola vez: pedirlos en cada cuadro crearía referencias nuevas.
   const cuadro = app.cuadro;
@@ -66,7 +89,7 @@ function conectar(app) {
     requestAnimationFrame(bucle);
   };
 
-  const alCambiarTamano = proteger(() => redimensionar());
+  const alCambiarTamano = proteger(() => { ajustarAlto(); redimensionar(); });
   // iOS informa el tamaño nuevo un poco después de girar.
   const alGirar = () => { alCambiarTamano(); setTimeout(alCambiarTamano, 120); setTimeout(alCambiarTamano, 450); };
   addEventListener('resize', alCambiarTamano);
@@ -138,4 +161,5 @@ async function arrancar() {
   }
 }
 
+prepararPantalla();
 arrancar();

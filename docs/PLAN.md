@@ -128,7 +128,7 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 
 ## 11. Entrega y mantenimiento
 - **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
-- **Versión:** 2.0.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
+- **Versión:** 2.0.1, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
 - **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
 - **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython, three.js, PeerJS y las tipografías están copiados en el repositorio. Lo único que depende de un tercero es encontrarse en grupo: si el servicio público de PeerJS cambia o cierra, ese modo deja de funcionar y el de un jugador sigue igual.
 
@@ -149,3 +149,4 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - 2026-12-30 — En grupo nada pausa el juego — pausar el de uno detendría el de todos.
 - 2026-12-30 — Si se va quien creó la sala, se acaba para todos — pasarle la partida a otro teléfono en caliente es complejo y frágil; a cambio, queda guardada y se puede seguir otro día.
 - 2026-12-30 — La puerta del fondo del pasillo se deja como atajo — premia explorar con la ganzúa.
+- 2026-12-30 — En el iPhone instalado, el alto sale de `screen` cuando a la página le falta solo la barra de estado, y en iOS 26 el HUD baja 24 px — una captura real mostró una franja vacía abajo y el HUD difuminado; falta confirmarlo en el teléfono.

@@ -38,10 +38,16 @@
   --parrafo: Rubik, system-ui, -apple-system, sans-serif;
   --fibra: url('../recursos/papel.png') 0 0 / 200px;
   --gastado: url('../recursos/tinta.webp') 0 0 / 160px;
+  --alto: 100dvh;                 /* arranque.js lo corrige en el iPhone instalado */
   --arriba: max(env(safe-area-inset-top), 10px);
   --derecha: max(env(safe-area-inset-right), 12px);
   --abajo: max(env(safe-area-inset-bottom), 14px);
   --izquierda: max(env(safe-area-inset-left), 12px);
+}
+
+/* iOS 26 difumina lo que queda bajo la barra de estado y unos 24 px más: el HUD empieza después. */
+@media (orientation: portrait) {
+  :root.barra-difusa { --arriba: calc(env(safe-area-inset-top) + 24px); }
 }
 
 * { box-sizing: border-box; }
@@ -58,8 +64,7 @@ html, body {
   top: 0;
   left: 0;
   width: 100vw;
-  height: 100vh;
-  height: 100dvh;
+  height: var(--alto);
 }
 #lienzo { display: block; touch-action: none; }
 #interfaz {
@@ -857,7 +862,7 @@ button.ficha:active { transform: translateY(2px); }
   .hoja.plan > header { min-height: 52px; padding-top: 19px; }
   .hoja.plan > header .cerrar { top: 13px; }
   .hoja.plan .cuerpo { grid-template-columns: auto 1fr; }
-  #plano { width: auto; height: calc(100dvh - var(--arriba) - var(--abajo) - 118px); }
+  #plano { width: auto; height: calc(var(--alto) - var(--arriba) - var(--abajo) - 118px); }
   .cuno, .hoja.grupo > .cuno { top: 24px; right: 24px; }
   .informe.grupo .columna + .columna { padding-top: 34px; }
   .hoja.salida .cuerpo, .hoja.informe .cuerpo, .hoja.informe.grupo .cuerpo { padding-top: 14px; }
