@@ -1,14 +1,17 @@
 """Entrada del jugador: joystick flotante, toques sobre el mundo y teclado."""
-from math import sqrt
+from math import atan2, cos, pi, sin, sqrt
 
-from juego.ui.navegador import crear_lienzo, documento, opciones, reloj, ventana
+from juego.ui.navegador import documento, opciones, por_id, reloj, ventana
 
 RADIO = 54                  # recorrido del joystick, en píxeles CSS
-RADIO_PERILLA = 25
 ZONA_MUERTA = 0.16
 TOQUE_CORTO = 280           # ms: menos que esto y sin moverse es un toque, no un arrastre
 MOVIMIENTO_TOQUE = 9        # píxeles CSS
 DIAGONAL = 0.7071
+# La cámara mira en diagonal: los corredores del mapa salen inclinados en la pantalla.
+INCLINACION = 0.643         # seno de la elevación de la cámara (escena/material.js): lo que se achica lo vertical
+IMAN = 10 * pi / 180        # si el dedo apunta casi a lo largo de un corredor, camina derecho
+SUELTA = 22.5 * pi / 180    # y de aquí en adelante, exactamente hacia donde apunta
 
 TECLAS_MOVER = {
     'KeyW': (0, -1), 'ArrowUp': (0, -1), 'KeyS': (0, 1), 'ArrowDown': (0, 1),
@@ -29,8 +32,10 @@ class Controles:
         self.inicio = (0.0, 0.0, 0.0)
         self.arrastro = False
         self.teclas = {}
-        self.escala = 1
-        self.dibujo = None
+        self.nodo = por_id('mando')
+        self.estilo = self.nodo.style
+        self.estilo_perilla = self.nodo.firstElementChild.style
+        self.visible = False
         lienzo.addEventListener('pointerdown', self._al_bajar)
         ventana.addEventListener('pointermove', self._al_mover)
         ventana.addEventListener('pointerup', self._al_subir)
@@ -116,7 +121,11 @@ class Controles:
     # --- Lectura ---
 
     def vector(self) -> tuple:
-        """Dirección pedida, con cada eje en [-1, 1]."""
+        """Hacia dónde caminar en el mapa, con cada eje en [-1, 1]."""
+        x, y = self._en_pantalla()
+        return al_mapa(x, y) if x or y else (0.0, 0.0)
+
+    def _en_pantalla(self) -> tuple:
         if self.puntero is not None:
             x, y = self.perilla
             fuerza = sqrt(x * x + y * y)
@@ -138,31 +147,26 @@ class Controles:
 
     # --- Dibujo ---
 
-    def redimensionar(self, escala: float):
-        """`escala` = píxeles físicos por píxel CSS."""
-        self.escala = escala
-        self.soltar()
-        radio, perilla = int(RADIO * escala), int(RADIO_PERILLA * escala)
-        self.dibujo = (radio, perilla, _disco(radio, 'rgba(29,27,38,.34)', 'rgba(243,230,196,.6)', 2 * escala),
-                       _disco(perilla, 'rgba(243,230,196,.88)', '#1d1b26', 2 * escala))
-
-    def dibujar(self, ctx):
-        if self.puntero is None or self.dibujo is None:
-            return
-        radio, perilla, aro, boton = self.dibujo
-        x, y = self.base[0] * self.escala, self.base[1] * self.escala
-        ctx.drawImage(aro, x - radio, y - radio)
-        ctx.drawImage(boton, x + self.perilla[0] * radio - perilla, y + self.perilla[1] * radio - perilla)
+    def dibujar(self):
+        activo = self.puntero is not None
+        if activo != self.visible:
+            self.visible = activo
+            self.nodo.className = 'activo' if activo else ''
+        if activo:
+            self.estilo.transform = 'translate(%dpx,%dpx)' % (self.base[0], self.base[1])
+            self.estilo_perilla.transform = 'translate(%dpx,%dpx)' % (self.perilla[0] * RADIO, self.perilla[1] * RADIO)
 
 
-def _disco(radio: int, relleno: str, borde: str, grosor: float):
-    lienzo = crear_lienzo(radio * 2, radio * 2)
-    ctx = lienzo.getContext('2d')
-    ctx.fillStyle = relleno
-    ctx.strokeStyle = borde
-    ctx.lineWidth = grosor
-    ctx.beginPath()
-    ctx.arc(radio, radio, radio - grosor, 0, 6.2832)
-    ctx.fill()
-    ctx.stroke()
-    return lienzo
+def al_mapa(x: float, y: float) -> tuple:
+    """Dirección de la pantalla → dirección en el mapa, con la misma fuerza."""
+    fuerza = sqrt(x * x + y * y)
+    y /= INCLINACION
+    angulo = atan2(y - x, x + y)
+    recto = round(angulo / (pi / 2)) * pi / 2
+    desvio = angulo - recto
+    if abs(desvio) < IMAN:
+        angulo = recto
+    elif abs(desvio) < SUELTA:
+        parte = (abs(desvio) - IMAN) / (SUELTA - IMAN) * SUELTA
+        angulo = recto + (parte if desvio > 0 else -parte)
+    return (cos(angulo) * fuerza, sin(angulo) * fuerza)

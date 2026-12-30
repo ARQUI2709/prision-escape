@@ -1,32 +1,38 @@
-"""Fondo del mundo: el mapa y el subsuelo dibujados una vez a tamaño 1× y retocados por casilla."""
-from juego.datos.mapa_patio4 import (
-    ALTO, ANCHO, CAMA, ESCONDITE, FILAS, HUECO, ROCAS, TAPAN_VISTA, ZONAS)
-from juego.datos.sprites import SPRITES
-from juego.ui.navegador import crear_lienzo
+"""Qué pieza 3D va en cada casilla: muros, pisos, puertas, muebles, decoración y subsuelo.
 
-LADO = 16               # píxeles por casilla
-MARGEN = 3              # casillas de campo abierto alrededor, para que los controles no tapen el borde
-ANCHO_FONDO = (ANCHO + 2 * MARGEN) * LADO
-ALTO_FONDO = (ALTO + 2 * MARGEN) * LADO
+Aquí solo se decide; quien dibuja es escena/. Cada pieza tiene una clave, y ponerla otra vez la reemplaza.
+"""
+from juego.datos.mapa_patio4 import ALTO, ANCHO, CAMA, ESCONDITE, FILAS, HUECO, ROCAS, TAPAN_VISTA, TENDERA, ZONAS
 
-BORDE = '#1d1b26'
-SOMBRA = 'rgba(20,26,51,.3)'
-OPACIDAD_PLANTA = 0.16  # la superficie vista desde el túnel
-
-MUEBLES = {
-    'c': 'cama_cabecera', 'C': 'cama_pies', 'w': 'sanitario', 'k': 'cajon', 'r': 'caneca', 'm': 'mesa',
-    'h': 'banca', 'q': 'bandejas', 'f': 'barra', 'o': 'estufa', 'n': 'alacena', 'b': 'banco_trabajo',
-    't': 'caja_herramientas', 'l': 'lavadora', 'e': 'estante', 'd': 'ducha', 'a': 'archivador',
-    's': 'escritorio', 'p': 'pesas', 'j': 'banca_patio',
-}
-PUERTAS = {'D': 'puerta_celda', 'P': 'puerta_patio', 'G': 'puerta_guardias'}
-PISO_ZONA = {
-    'celda_propia': 'piso_celda', 'celda_ajena': 'piso_celda', 'calabozo': 'piso_celda',
-    'guardias': 'piso_guardias', 'pasillo': 'piso_pasillo', 'transito': 'piso_pasillo',
-    'lavanderia': 'piso_lavanderia', 'comedor': 'piso_comedor', 'cocina': 'piso_cocina',
-    'taller': 'piso_taller', 'patio': 'piso_patio',
-}
+SUPERFICIE, SUBSUELO = 0, 1
 MUROS = '#M'
+PUERTAS = {'D': 'puerta_celda', 'P': 'puerta_patio', 'G': 'puerta_guardias'}
+MUEBLES = {
+    'w': 'sanitario', 'k': 'cajon', 'r': 'caneca', 'm': 'mesa', 'h': 'banca', 'q': 'bandejas', 'f': 'barra',
+    'o': 'estufa', 'n': 'alacena', 'b': 'banco_trabajo', 't': 'caja_herramientas', 'l': 'lavadora', 'e': 'estante',
+    'd': 'ducha', 'a': 'archivador', 's': 'escritorio', 'p': 'pesas', 'j': 'banca_patio',
+}
+EMPALMAN = 'mhfbsj'             # tienen punta izquierda, centro y punta derecha
+CONTRA_PARED = 'wkqontleads'    # el respaldo va contra el muro vecino
+PISO_ZONA = {
+    'celda_propia': 'celda', 'celda_ajena': 'celda', 'calabozo': 'celda', 'guardias': 'guardias', 'pasillo': 'pasillo',
+    'transito': 'pasillo', 'lavanderia': 'lavanderia', 'comedor': 'comedor', 'cocina': 'cocina', 'taller': 'taller',
+    'patio': 'patio',
+}
+# Cuánto baja cada muro cuando le tapa la vista al jugador
+CADA_PUNTAL = 3
+HUNDE_MURO, HUNDE_EXTERIOR, HUNDE_TORRE = 1.02, 1.82, 5.0
+TORRES = ((2.0, 3.0), (44.0, 3.0), (2.0, 42.0), (44.0, 42.0))
+LUZ_REFLECTOR = ((2.0, 42.0), (44.0, 42.0))     # de qué torre sale cada reflector
+# Lámparas que quedan prendidas: x, y, radio
+LAMPARAS = (
+    (8.5, 13, 3.8), (18.5, 13, 3.8), (27.5, 13, 4.0), (36, 13, 3.6), (27.5, 17.5, 2.8), (35, 17.5, 3.0),
+    (9, 21, 3.4), (18, 21, 3.4), (27.5, 21.5, 3.4), (36, 21, 3.4), (29.5, 9.8, 3.6), (12, 24.5, 3.4),
+    (35, 24.5, 3.4), (27, 28.5, 2.6),
+    (3.8, 3.8, 3.4), (42.2, 3.8, 3.4), (3.8, 40.2, 3.4), (42.2, 40.2, 3.4), (22.5, 3.8, 3),
+)
+VECINOS = ((0, -1, 1), (1, 0, 2), (0, 1, 4), (-1, 0, 8))        # dx, dy y su número en las variantes de muro y malla
+RESPALDOS = ((0, -1, 0), (-1, 0, 90), (1, 0, 270), (0, 1, 180))    # muro vecino → giro del mueble
 
 
 def caracter(x: int, y: int) -> str:
@@ -36,8 +42,7 @@ def caracter(x: int, y: int) -> str:
 
 
 def _pisos_por_casilla() -> list:
-    """Nombre del piso de cada casilla, por índice y * ANCHO + x."""
-    pisos = ['piso_pasto'] * (ANCHO * ALTO)
+    pisos = ['tierra'] * (ANCHO * ALTO)
     for zona, x0, y0, x1, y1 in reversed(ZONAS):
         for y in range(y0, y1 + 1):
             for x in range(x0, x1 + 1):
@@ -45,198 +50,220 @@ def _pisos_por_casilla() -> list:
     for y in range(ALTO):
         for x in range(ANCHO):
             if FILAS[y][x] == '~':
-                pisos[y * ANCHO + x] = 'piso_afuera'
+                pisos[y * ANCHO + x] = 'afuera'
     return pisos
 
 
-def _variante(x: int, y: int) -> int:
-    """Casi siempre el piso liso; de vez en cuando, uno con detalle. Fijo por casilla."""
-    n = (x * 73 + y * 151 + x * y * 7) % 23
-    return n % 4 if n < 9 else 0
+def _con_detalle(x: int, y: int) -> int:
+    """1 en unas pocas casillas, siempre las mismas: allí el piso tiene grieta, mancha o mata."""
+    return 1 if (x * 73 + y * 151 + x * y * 7) % 23 < 4 else 0
+
+
+def _letras_planta() -> str:
+    letras = []
+    for fila in FILAS:
+        for letra in fila:
+            letras.append('1' if letra in TAPAN_VISTA else '2' if letra in MUEBLES or letra in 'cCz' else '0')
+    return ''.join(letras)
+
+
+def _lados(x: int, y: int, letras: str, si_esta: bool) -> int:
+    """Suma los lados cuyo vecino está (o no) entre `letras`."""
+    suma = 0
+    for dx, dy, valor in VECINOS:
+        if (caracter(x + dx, y + dy) in letras) == si_esta:
+            suma += valor
+    return suma
 
 
 class Fondo:
-    def __init__(self, hoja):
-        self.hoja = hoja
-        self.superficie = crear_lienzo(ANCHO_FONDO, ALTO_FONDO)
-        self.subsuelo = crear_lienzo(ANCHO_FONDO, ALTO_FONDO)
-        self.ctx = self.superficie.getContext('2d')
-        self.ctx_sub = self.subsuelo.getContext('2d')
+    def __init__(self, escena):
+        self.escena = escena
         self.pisos = _pisos_por_casilla()
         self.rocas = bytearray(ANCHO * ALTO)
         for x, y in ROCAS:
             self.rocas[y * ANCHO + x] = 1
-        self.opaco = bytearray(ANCHO * ALTO)        # 1 donde no pasa la vista
         self.partida = None
         self.puertas = []
 
     # --- Cambios de la partida ---
 
     def usar_partida(self, partida):
-        """Dibuja todo desde cero para una partida distinta."""
+        """Arma todo desde cero para una partida distinta."""
         self.partida = partida
         self.puertas = [(x, y) for x, y, _ in partida.mapa.puertas]
+        self.escena.empezar(ANCHO, ALTO, _letras_planta(), ';'.join(['%s,%s,%s' % lampara for lampara in LAMPARAS]))
         self._recordar_estado()
         for y in range(ALTO):
-            fila = FILAS[y]
             for x in range(ANCHO):
-                self.opaco[y * ANCHO + x] = 1 if fila[x] in TAPAN_VISTA else 0
+                self._armar_casilla(x, y)
+                self._armar_subsuelo(x, y)
+        for x, y in self.cavadas:
+            self._armar_puntal(x, y)
+        self._armar_camas()
+        self._armar_adornos()
         for i, (x, y) in enumerate(self.puertas):
-            self.opaco[y * ANCHO + x] = 0 if self.abiertas[i] else 1
-        for y in range(-MARGEN, ALTO + MARGEN):
-            for x in range(-MARGEN, ANCHO + MARGEN):
-                self._pintar_superficie(x, y)
-        for y in range(-MARGEN, ALTO + MARGEN):
-            for x in range(-MARGEN, ANCHO + MARGEN):
-                self._pintar_subsuelo(x, y)
+            self.escena.tapar(x, y, not self.abiertas[i])
+        self.escena.terminar()
 
     def _recordar_estado(self):
         p = self.partida
         self.abiertas = [bool(p.mapa.puerta_abierta(x, y)) for x, y in self.puertas]
         self.cortes = list(p.mapa.cortes)
         self.cavadas = list(p.tunel.cavadas)
-        self.hueco = self._sprite_hueco()
-        self.muneco = p.cama_muneco
+        self.hueco = self._modelo_hueco()
+        self.camas = self._estado_camas()
 
-    def _sprite_hueco(self) -> str:
+    def _modelo_hueco(self) -> str:
         tunel = self.partida.tunel
         return 'hueco_tapado' if tunel.tapado else 'hueco_%d' % tunel.golpes
 
+    def _estado_camas(self) -> list:
+        """[x, y, niveles, muñeco abajo, muñeco arriba] de cada mueble de la celda propia."""
+        muebles = []
+        for cama in getattr(self.partida, 'camas', None) or [{'x': CAMA[0], 'y': CAMA[1], 'nivel': 0, 'muneco': self.partida.cama_muneco}]:
+            mueble = None
+            for otro in muebles:
+                if otro[0] == cama['x'] and otro[1] == cama['y']:
+                    mueble = otro
+            if mueble is None:
+                mueble = [cama['x'], cama['y'], 1, False, False]
+                muebles.append(mueble)
+            mueble[2] = max(mueble[2], cama['nivel'] + 1)
+            mueble[3 + cama['nivel']] = bool(cama['muneco'])
+        return muebles
+
     def sincronizar(self):
-        """Repinta solo las casillas que cambiaron desde la última vez."""
+        """Cambia solo las piezas distintas a la última vez."""
         p = self.partida
         for i, (x, y) in enumerate(self.puertas):
             abierta = bool(p.mapa.puerta_abierta(x, y))
             if abierta != self.abiertas[i]:
                 self.abiertas[i] = abierta
-                self.opaco[y * ANCHO + x] = 0 if abierta else 1
-                self._pintar_superficie(x, y)
+                self.escena.tapar(x, y, not abierta)
+                self._armar_puerta(x, y)
         if p.mapa.cortes != self.cortes:
             cambios = set(p.mapa.cortes) ^ set(self.cortes)
             self.cortes = list(p.mapa.cortes)
             for x, y in cambios:
-                self._pintar_superficie(x, y)
-        if p.cama_muneco != self.muneco:
-            self.muneco = p.cama_muneco
-            self._pintar_superficie(CAMA[0], CAMA[1])
-            self._pintar_superficie(CAMA[0], CAMA[1] + 1)
-        hueco = self._sprite_hueco()
+                self._armar_malla(x, y)
+        camas = self._estado_camas()
+        if camas != self.camas:
+            viejas, self.camas = self.camas, camas
+            for vieja in viejas:
+                self._poner('cama', vieja[0], vieja[1], '')
+            self._armar_camas()
+        hueco = self._modelo_hueco()
         if hueco != self.hueco:
             self.hueco = hueco
-            self._pintar_superficie(HUECO[0], HUECO[1])
+            self._poner('piso', HUECO[0], HUECO[1], hueco)
         if p.tunel.cavadas != self.cavadas:
             cambios = set(p.tunel.cavadas) ^ set(self.cavadas)
             self.cavadas = list(p.tunel.cavadas)
             for x, y in cambios:
-                for vy in (y - 1, y, y + 1):
-                    for vx in (x - 1, x, x + 1):
-                        self._pintar_subsuelo(vx, vy)
+                self._armar_subsuelo(x, y)
+                for vx, vy in ((x, y), (x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)):
+                    self._armar_puntal(vx, vy)
 
-    # --- Dibujo por casilla ---
+    # --- Piezas ---
 
-    def _sprite(self, ctx, nombre: str, px: int, py: int):
-        x, y, ancho, alto = SPRITES[nombre]
-        ctx.drawImage(self.hoja, x, y, ancho, alto, px, py, ancho, alto)
+    def _poner(self, clave: str, x: int, y: int, modelo: str, giro: int = 0, hunde: float = 0, capa: int = SUPERFICIE):
+        self.escena.poner(capa, '%s:%d,%d' % (clave, x, y), modelo, x + 0.5, y + 0.5, giro, hunde, x + 0.5, y + 0.5)
 
-    def _pintar_superficie(self, x: int, y: int):
-        px, py = (x + MARGEN) * LADO, (y + MARGEN) * LADO
-        letra = caracter(x, y)
-        dentro = 0 <= x < ANCHO and 0 <= y < ALTO
+    def _armar_casilla(self, x: int, y: int):
+        letra = FILAS[y][x]
         if letra in MUROS:
-            self._pintar_muro(letra, x, y, px, py)
+            exterior = letra == 'M'
+            self._poner('muro', x, y, '%s_%d' % ('muro_ext' if exterior else 'muro', _lados(x, y, MUROS, False)),
+                        0, HUNDE_EXTERIOR if exterior else HUNDE_MURO)
             return
-        piso = self.pisos[y * ANCHO + x] if dentro else 'piso_afuera'
-        self._sprite(self.ctx, '%s_%d' % (piso, _variante(x + MARGEN, y + MARGEN)), px, py)
-        if letra == '=':
-            self._pintar_malla(x, y, px, py)
-            return
-        if letra in PUERTAS:
-            self._pintar_puerta(letra, x, y, px, py)
-            return
-        self._sombra_de_muro(x, y, px, py)
         if letra == 'H':
-            self._sprite(self.ctx, self.hueco, px, py)
-        elif letra == 'z':
-            lado = 'izq' if caracter(x - 1, y) != 'z' else 'der' if caracter(x + 1, y) != 'z' else 'centro'
-            self._sprite(self.ctx, 'chaza_' + lado, px, py)
-        elif self.muneco and x == CAMA[0] and CAMA[1] <= y <= CAMA[1] + 1:
-            sx, sy, _, _ = SPRITES['cama_muneco']
-            self.ctx.drawImage(self.hoja, sx, sy + (y - CAMA[1]) * LADO, LADO, LADO, px, py, LADO, LADO)
-        elif (x, y) == ESCONDITE:
-            self._sprite(self.ctx, 'cajon_propio', px, py)
-        elif letra in MUEBLES:
-            self._sprite(self.ctx, MUEBLES[letra], px, py)
-
-    def _pintar_muro(self, letra: str, x: int, y: int, px: int, py: int):
-        ctx = self.ctx
-        base = 'muro_ext_' if letra == 'M' else 'muro_'
-        if caracter(x, y + 1) not in MUROS:
-            self._sprite(ctx, base + 'frente', px, py)
+            self._poner('piso', x, y, self.hueco)
             return
-        self._sprite(ctx, base + 'tope', px, py)
-        ctx.fillStyle = BORDE
-        if caracter(x, y - 1) not in MUROS:
-            ctx.fillRect(px, py, LADO, 1)
-        # Al lado de un frente también va línea: el frente queda más abajo que el tope.
-        if caracter(x - 1, y) not in MUROS or caracter(x - 1, y + 1) not in MUROS:
-            ctx.fillRect(px, py, 1, LADO)
-        if caracter(x + 1, y) not in MUROS or caracter(x + 1, y + 1) not in MUROS:
-            ctx.fillRect(px + LADO - 1, py, 1, LADO)
+        self._poner('piso', x, y, 'piso_%s_%d' % (self.pisos[y * ANCHO + x], _con_detalle(x, y)))
+        if letra == '=':
+            self._armar_malla(x, y)
+        elif letra in PUERTAS:
+            self._armar_puerta(x, y)
+        elif letra in MUEBLES:
+            self._armar_mueble(letra, x, y)
+        elif letra == 'c' and (x, y) != CAMA:
+            self._poner('mueble', x, y, 'cama')
+        elif letra == 'z' and (x, y) == (TENDERA['x'], TENDERA['y']):
+            self._poner('mueble', x, y, 'chaza')
 
-    def _sombra_de_muro(self, x: int, y: int, px: int, py: int):
-        ctx = self.ctx
-        ctx.fillStyle = SOMBRA
-        if caracter(x, y - 1) in MUROS:
-            ctx.fillRect(px, py, LADO, 3)
-        if caracter(x - 1, y) in MUROS:
-            ctx.fillRect(px, py, 2, LADO)
+    def _armar_mueble(self, letra: str, x: int, y: int):
+        modelo, giro = MUEBLES[letra], 0
+        if (x, y) == ESCONDITE:
+            modelo = 'cajon_propio'
+        if letra in EMPALMAN:
+            antes, despues = caracter(x - 1, y) == letra, caracter(x + 1, y) == letra
+            modelo += '_centro' if antes and despues else '_der' if antes else '_izq'
+        elif letra in CONTRA_PARED:
+            for dx, dy, grados in RESPALDOS:
+                if caracter(x + dx, y + dy) in MUROS:
+                    giro = grados
+                    break
+        self._poner('mueble', x, y, modelo, giro)
 
-    def _pintar_malla(self, x: int, y: int, px: int, py: int):
-        horizontal = caracter(x - 1, y) in '=M' or caracter(x + 1, y) in '=M'
-        vertical = caracter(x, y - 1) in '=M' or caracter(x, y + 1) in '=M'
-        cortada = self.partida.mapa.malla_cortada(x, y)
-        if horizontal and vertical:
-            nombre = 'malla_esquina'
-        elif vertical:
-            nombre = 'malla_cortada_v' if cortada else 'malla_v'
-        else:
-            nombre = 'malla_cortada_h' if cortada else 'malla_h'
-        self._sprite(self.ctx, nombre, px, py)
-
-    def _pintar_puerta(self, letra: str, x: int, y: int, px: int, py: int):
-        nombre = PUERTAS[letra]
+    def _armar_puerta(self, x: int, y: int):
+        modelo = PUERTAS[FILAS[y][x]]
         if self.partida.mapa.puerta_abierta(x, y):
-            nombre += '_abierta'
-        if letra == 'G' and caracter(x, y - 1) in MUROS and caracter(x, y + 1) in MUROS:
-            nombre += '_v'
-        self._sprite(self.ctx, nombre, px, py)
+            modelo += '_abierta'
+        vertical = caracter(x, y - 1) in MUROS and caracter(x, y + 1) in MUROS
+        self._poner('puerta', x, y, modelo, 90 if vertical else 0)
 
-    def _pintar_subsuelo(self, x: int, y: int):
-        ctx = self.ctx_sub
-        px, py = (x + MARGEN) * LADO, (y + MARGEN) * LADO
-        dentro = 0 <= x < ANCHO and 0 <= y < ALTO
-        cavada = dentro and self.partida.tunel.es_cavada(x, y)
-        self._sprite(ctx, '%s_%d' % ('tunel' if cavada else 'tierra', _variante(x + 9, y + 5)), px, py)
-        if cavada:
-            self._borde_de_tunel(x, y, px, py)
-        elif dentro and self.rocas[y * ANCHO + x]:
-            self._sprite(ctx, 'roca', px, py)
-        ctx.globalAlpha = OPACIDAD_PLANTA
-        ctx.drawImage(self.superficie, px, py, LADO, LADO, px, py, LADO, LADO)
-        ctx.globalAlpha = 1
+    def _armar_malla(self, x: int, y: int):
+        sigue = _lados(x, y, '=M', True)
+        if self.partida.mapa.malla_cortada(x, y):
+            self._poner('malla', x, y, 'malla_cortada', 90 if sigue & 5 == 5 else 0)
+        else:
+            self._poner('malla', x, y, 'malla_%d' % sigue)
+
+    def _armar_camas(self):
+        for x, y, niveles, abajo, arriba in self.camas:
+            if niveles == 1:
+                modelo = 'cama_muneco' if abajo else 'cama'
+            elif abajo or arriba:
+                modelo = 'litera_muneco_' + ('ambos' if abajo and arriba else 'abajo' if abajo else 'arriba')
+            else:
+                modelo = 'litera'
+            self._poner('cama', x, y, modelo)
+
+    def _armar_adornos(self):
+        for i, (x, y) in enumerate(TORRES):
+            self.escena.poner(SUPERFICIE, 'torre:%d' % i, 'torre', x, y, 0, HUNDE_TORRE, x, y)
+        try:
+            from juego.datos.decoracion import DE_AFUERA, DE_MURO, DE_PISO
+        except ImportError:
+            return
+        for i, (modelo, x, y, giro) in enumerate(DE_PISO + DE_AFUERA):
+            self.escena.poner(SUPERFICIE, 'adorno:%d' % i, modelo, x + 0.5, y + 0.5, giro, 0, x, y)
+        for i, (modelo, x, y, giro) in enumerate(DE_MURO):
+            hunde = HUNDE_EXTERIOR if caracter(int(x + 0.5), int(y + 0.5)) == 'M' else HUNDE_MURO
+            en_x, en_y = (x + 0.5, y + 1) if giro == 0 else (x + 1, y + 0.5)
+            self.escena.poner(SUPERFICIE, 'cuadro:%d' % i, modelo, en_x, en_y, giro, hunde, int(x + 0.5) + 0.5, int(y + 0.5) + 0.5)
+
+    def _armar_subsuelo(self, x: int, y: int):
+        """Bloques de tierra; encima, la planta de la cárcel dibujada para no perderse."""
+        cavada = self.partida.tunel.es_cavada(x, y)
         if (x, y) == HUECO:
-            ctx.fillStyle = 'rgba(243,230,196,.35)'     # la luz que cae por el hueco
-            ctx.fillRect(px + 3, py + 3, LADO - 6, LADO - 6)
+            modelo = 'tunel_escalera'
+        elif cavada:
+            modelo = 'tunel_%d' % _con_detalle(x + 9, y + 5)
+        elif self.rocas[y * ANCHO + x]:
+            modelo = 'tierra_roca'
+        else:
+            modelo = 'tierra_%d' % _con_detalle(x + 9, y + 5)
+        self._poner('suelo', x, y, modelo, 0, 0, SUBSUELO)
+        letra = FILAS[y][x]
+        plano = 'plano_muro' if letra in MUROS else 'plano_malla' if letra == '=' else 'plano_puerta' if letra in PUERTAS else ''
+        if plano:
+            self._poner('plano', x, y, '' if cavada else plano, 0, 0, SUBSUELO)
 
-    def _borde_de_tunel(self, x: int, y: int, px: int, py: int):
-        ctx = self.ctx_sub
-        cavada = self.partida.tunel.es_cavada
-        ctx.fillStyle = BORDE
-        if not cavada(x, y - 1):
-            ctx.fillRect(px, py, LADO, 3)
-        if not cavada(x, y + 1):
-            ctx.fillRect(px, py + LADO - 1, LADO, 1)
-        if not cavada(x - 1, y):
-            ctx.fillRect(px, py, 1, LADO)
-        if not cavada(x + 1, y):
-            ctx.fillRect(px + LADO - 1, py, 1, LADO)
+    def _armar_puntal(self, x: int, y: int):
+        """Marco de madera cada tanto, solo en tramos rectos: en una esquina taparía el paso."""
+        es = self.partida.tunel.es_cavada
+        derecho, bajando = es(x - 1, y) and es(x + 1, y), es(x, y - 1) and es(x, y + 1)
+        cabe = es(x, y) and (x, y) != HUECO and derecho != bajando and (x + 2 * y) % CADA_PUNTAL == 0
+        self._poner('puntal', x, y, 'puntal' if cabe else '', 0 if derecho else 90, 0, SUBSUELO)

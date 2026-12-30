@@ -11,10 +11,11 @@ import numpy as np
 from .humano import HUESOS, Figura
 from .malla import RAIZ, unir
 
-FAMILIAS = ('escenario', 'muebles', 'decoracion', 'objetos', 'presos', 'guardias')
+FAMILIAS = ('escenario', 'muebles', 'decoracion', 'objetos', 'presos', 'guardias', 'ayudas')
 ESCALA = 2048               # posiciones en enteros de 16 bits: 1/2048 de casilla, hasta ±16
 RAYOS = 40
 ALCANCE = 0.55              # hasta dónde oscurece un objeto a otro
+VOXEL = 0.026
 SOMBRA = np.array([0.40, 0.36, 0.50])       # a qué color tiende lo encerrado
 CACHE = Path.home() / '.cache' / 'patio4_arte3d'
 
@@ -47,45 +48,48 @@ def _hemisferio():
     return np.column_stack([r * np.cos(t), r * np.sin(t), np.sqrt(1 - r * r)]).astype(np.float32)
 
 
+def _voxeles(triangulos) -> tuple:
+    """Cuadrícula con las celdas que toca la superficie: (esquina, ocupadas)."""
+    lados = triangulos[:, 1:] - triangulos[:, :1]
+    area = np.linalg.norm(np.cross(lados[:, 0], lados[:, 1]), axis=1) / 2
+    veces = np.maximum(3, np.ceil(area / (VOXEL * VOXEL) * 5)).astype(int)
+    cual = np.repeat(np.arange(len(triangulos)), veces)
+    orden = np.arange(len(cual))
+    u, v = (orden * 0.7548776662) % 1, (orden * 0.5698402910) % 1       # reparto parejo, siempre igual
+    fuera = u + v > 1
+    u[fuera], v[fuera] = 1 - u[fuera], 1 - v[fuera]
+    puntos = triangulos[cual, 0] + lados[cual, 0] * u[:, None] + lados[cual, 1] * v[:, None]
+    esquina = puntos.min(0) - VOXEL
+    celdas = ((puntos - esquina) / VOXEL).astype(int)
+    ocupadas = np.zeros(celdas.max(0) + 2, dtype=bool)
+    ocupadas[tuple(celdas.T)] = True
+    return esquina, ocupadas
+
+
 def _sombra(puntos, normales, triangulos, con_piso) -> np.ndarray:
-    """Parte del cielo tapada (0 a 1) para cada punto."""
+    """Parte del cielo tapada (0 a 1) para cada punto, avanzando rayos por una cuadrícula."""
     direcciones = _hemisferio()
     ref = np.where(np.abs(normales[:, [1]]) < 0.9, [[0, 1, 0]], [[1, 0, 0]])
     u = np.cross(ref, normales)
     u /= np.linalg.norm(u, axis=1)[:, None]
     v = np.cross(normales, u)
-    orden = np.lexsort(np.floor(puntos / 0.25).T)
-    a = triangulos[:, 0].astype(np.float32)
-    e1 = (triangulos[:, 1] - triangulos[:, 0]).astype(np.float32)
-    e2 = (triangulos[:, 2] - triangulos[:, 0]).astype(np.float32)
-    bajo, alto = triangulos.min(1), triangulos.max(1)
+    esquina, ocupadas = _voxeles(triangulos)
+    pasos = np.arange(VOXEL * 0.6, ALCANCE, VOXEL)
+    pesos = np.append((1 - pasos / ALCANCE) ** 0.7, 0)
     tapado = np.zeros(len(puntos))
-    for parte in np.array_split(orden, max(1, len(orden) // 24)):
-        o = puntos[parte] + normales[parte] * 0.006
-        cerca = np.all((bajo <= o.max(0) + ALCANCE) & (alto >= o.min(0) - ALCANCE), axis=1)
+    for parte in np.array_split(np.arange(len(puntos)), max(1, len(puntos) // 1500)):
+        origen = puntos[parte] + normales[parte] * VOXEL * 1.5
         d = (direcciones[None, :, 0:1] * u[parte][:, None] + direcciones[None, :, 1:2] * v[parte][:, None]
-             + direcciones[None, :, 2:3] * normales[parte][:, None]).reshape(-1, 3).astype(np.float32)
-        o = np.repeat(o, RAYOS, axis=0).astype(np.float32)
-        lejos = np.full(len(o), np.inf, dtype=np.float32)
-        if cerca.any():
-            A, E1, E2 = a[cerca], e1[cerca], e2[cerca]
-            h = np.cross(d[:, None], E2[None])
-            det = np.einsum('ijk,jk->ij', h, E1)
-            with np.errstate(divide='ignore', invalid='ignore'):
-                f = 1 / det
-                s = o[:, None] - A[None]
-                uu = f * np.einsum('ijk,ijk->ij', s, h)
-                q = np.cross(s, E1[None])
-                vv = f * np.einsum('ijk,ik->ij', q, d)
-                t = f * np.einsum('ijk,jk->ij', q, E2)
-            golpe = (np.abs(det) > 1e-9) & (uu >= 0) & (vv >= 0) & (uu + vv <= 1) & (t > 1e-4)
-            lejos = np.where(golpe, t, np.inf).min(1)
+             + direcciones[None, :, 2:3] * normales[parte][:, None])
+        q = origen[:, None, None] + d[:, :, None] * pasos[None, None, :, None]
+        celdas = np.floor((q - esquina) / VOXEL).astype(int)
+        dentro = np.all((celdas >= 0) & (celdas < ocupadas.shape), axis=-1)
+        celdas[~dentro] = 0
+        golpe = ocupadas[celdas[..., 0], celdas[..., 1], celdas[..., 2]] & dentro
         if con_piso:
-            with np.errstate(divide='ignore', invalid='ignore'):
-                t = np.where(d[:, 1] < -1e-4, -o[:, 1] / d[:, 1], np.inf)
-            lejos = np.minimum(lejos, np.where(t > 0, t, np.inf))
-        peso = np.clip(1 - lejos / ALCANCE, 0, 1) ** 0.7
-        tapado[parte] = peso.reshape(-1, RAYOS).mean(1)
+            golpe |= q[..., 1] < 0
+        primero = np.where(golpe.any(-1), golpe.argmax(-1), len(pasos))
+        tapado[parte] = pesos[primero].mean(1)
     return tapado
 
 
@@ -107,6 +111,7 @@ def preparar(modelo, sombra=True, con_piso=True) -> dict:
     indices = indices.reshape(-1, 3)
     if sombra and len(unicos):
         normales = unicos[:, 4:7] / np.maximum(1, np.linalg.norm(unicos[:, 4:7], axis=1))[:, None]
+        normales[~normales.any(1)] = (0, 1, 0)      # caras que se anulan entre sí
         tapado = _sombra(unicos[:, :3] / ESCALA, normales, malla.p, con_piso)[:, None]
         fuerza = np.clip(tapado * 1.05, 0, 0.85) * (1 - unicos[:, [7]] / 127)
         unicos[:, 8:11] = np.round(unicos[:, 8:11] * (1 - fuerza + fuerza * SOMBRA))
@@ -121,7 +126,7 @@ def _construir(tarea):
     modelo = modulo.MODELOS[nombre]()
     con_piso = nombre not in getattr(modulo, 'SIN_PISO', ())
     datos = modelo.partes if isinstance(modelo, Figura) else {'': modelo}
-    firma = hashlib.sha256(repr((RAYOS, ALCANCE, SOMBRA.tolist(), ESCALA, sombra, con_piso, 3)).encode())
+    firma = hashlib.sha256(repr((RAYOS, ALCANCE, SOMBRA.tolist(), ESCALA, sombra, con_piso, VOXEL, 4)).encode())
     for clave, m in datos.items():
         firma.update(clave.encode())
         for campo in 'pcbma':
@@ -178,9 +183,18 @@ def guardar(modelos: dict, destino: Path) -> int:
     return len(listo)
 
 
-def principal() -> None:
-    """Escribe recursos/modelos.bin y la lista de nombres que consulta el juego en Python."""
-    modelos = construir(procesos=4)
+def _sirve(familia: str) -> bool:
+    try:
+        return hasattr(__import__(f'arte3d.{familia}', fromlist=['MODELOS']), 'MODELOS')
+    except Exception as error:
+        print(f'Se salta {familia}: {error}')
+        return False
+
+
+def principal(parcial=False) -> None:
+    """Escribe recursos/modelos.bin."""
+    familias = [f for f in FAMILIAS if _sirve(f)] if parcial else FAMILIAS
+    modelos = construir(familias, procesos=3)
     peso = guardar(modelos, RAIZ / 'recursos' / 'modelos.bin')
     triangulos = sum(len(m['i']) for m in modelos.values())
     print(f'{len(modelos)} modelos · {triangulos} triángulos · {peso / 1024:.0f} KB')

@@ -6,6 +6,6 @@ export {
   MeshLambertMaterial, MeshBasicMaterial, MeshDepthMaterial, ShaderMaterial, DirectionalLight, HemisphereLight,
   Color, Vector2, Vector3, Vector4, Matrix3, Matrix4, Box3, Sphere, Quaternion, Euler, CanvasTexture, DataTexture,
   PCFShadowMap, PCFSoftShadowMap, BasicShadowMap, RGBADepthPacking, DoubleSide, FrontSide, BackSide, GreaterDepth, LessEqualDepth,
-  AdditiveBlending, NormalBlending, NoToneMapping, SRGBColorSpace, NoColorSpace, LinearFilter, ClampToEdgeWrapping,
+  AdditiveBlending, NormalBlending, CustomBlending, SrcAlphaFactor, OneMinusSrcAlphaFactor, NoToneMapping, SRGBColorSpace, NoColorSpace, LinearFilter, ClampToEdgeWrapping,
   DynamicDrawUsage, REVISION,
 } from 'three';

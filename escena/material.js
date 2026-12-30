@@ -30,6 +30,7 @@ export function crearUniformes() {
   mapa.generateMipmaps = false;
   return {
     uNoche: { value: 0 },
+    uLamparas: { value: 1 },        // 0 bajo tierra: ahí no llegan las de la cárcel
     uMapaLuz: { value: mapa },
     uMapaMedidas: { value: new Vector4(0, 0, 1, 1) },       // origen x, z y tamaño en casillas
     uFocos: { value: Array.from({ length: FOCOS }, () => new Vector4()) },      // x, z, radio, fuerza
@@ -42,11 +43,12 @@ export function crearUniformes() {
 const HUNDIR = /* glsl */`
   attribute vec3 hunde;             // centro de la casilla (x, z) y cuánto baja
   uniform vec3 uJugador;
+  // Las franjas de paso son angostas: así cada casilla está arriba o abajo, con el corte limpio.
   float hundido(vec2 centro) {
     vec2 d = centro - uJugador.xy;
     float frente = (d.x + d.y) * 0.7071, lado = abs(d.x - d.y) * 0.7071;
-    return uJugador.z * smoothstep(-0.15, 0.55, frente) * (1.0 - smoothstep(5.0, 7.0, frente))
-      * (1.0 - smoothstep(4.2, 5.8, lado));
+    return uJugador.z * smoothstep(0.05, 0.40, frente) * (1.0 - smoothstep(5.6, 6.0, frente))
+      * (1.0 - smoothstep(4.6, 5.0, lado));
   }`;
 const APLICAR_HUNDIR = 'transformed.y -= hunde.z * hundido(hunde.xy);';
 
@@ -62,6 +64,7 @@ const FRAGMENTO = /* glsl */`
   varying vec3 vNormalMundo;
   varying vec2 vDatos;
   uniform float uNoche;
+  uniform float uLamparas;
   uniform sampler2D uMapaLuz;
   uniform vec4 uMapaMedidas;
   uniform vec4 uFocos[${FOCOS}];
@@ -76,7 +79,7 @@ const LUCES = /* glsl */`
   vec4 mapaLuz = texture2D(uMapaLuz, (vMundo.xz - uMapaMedidas.xy) / uMapaMedidas.zw);
   outgoingLight *= mix(1.0, mapaLuz.g, 1.0 - smoothstep(0.02, 0.10, vMundo.y));
   vec3 propia = diffuseColor.rgb;
-  vec3 artificial = vec3(1.0, 0.76, 0.44) * mapaLuz.r * uNoche * (0.55 + 0.45 * max(nMundo.y, 0.0)) * 1.25;
+  vec3 artificial = vec3(1.0, 0.76, 0.44) * mapaLuz.r * uNoche * uLamparas * (0.55 + 0.45 * max(nMundo.y, 0.0)) * 1.25;
   for (int i = 0; i < ${FOCOS}; i++) {
     vec4 foco = uFocos[i];
     float lejos = distance(vMundo.xz, foco.xy) / max(foco.z, 0.001);

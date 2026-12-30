@@ -1,4 +1,6 @@
 // Cáscara mínima: carga MicroPython, copia el juego y mueve el reloj de cuadros.
+import { Escena } from '../escena/escena.js';
+import { leerModelos } from '../escena/modelos.js';
 import { loadMicroPython } from '../motor/micropython.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,18 +20,18 @@ function mostrarError(texto, detalle) {
   $('carga-boton').onclick = () => location.reload();
 }
 
-async function leer(ruta, version) {
+async function pedir(ruta, version) {
   const url = new URL(ruta, raiz);
   url.searchParams.set('v', version);
   const respuesta = await fetch(url);
   if (!respuesta.ok) throw new Error(`${ruta}: ${respuesta.status}`);
-  return respuesta.text();
+  return respuesta;
 }
 
 async function copiarJuego(mp, { version, python }) {
   let listos = 0;
   await Promise.all(python.map(async (ruta) => {
-    const codigo = await leer(ruta, version);
+    const codigo = await (await pedir(ruta, version)).text();
     const partes = ruta.split('/').slice(0, -1);
     partes.reduce((base, parte) => {
       const carpeta = `${base}/${parte}`;
@@ -110,6 +112,8 @@ async function arrancar() {
   try {
     avance(0.05);
     const lista = await (await fetch(new URL('archivos.json', raiz), { cache: 'no-cache' })).json();
+    const modelos = pedir('recursos/modelos.bin', lista.version).then(leerModelos);
+    modelos.catch(() => {});        // si falla, se avisa más abajo, donde se espera
     const mp = await loadMicroPython({
       url: new URL(`motor/micropython.wasm?v=${lista.version}`, raiz).href,
       heapsize: 8 * 1024 * 1024,
@@ -118,6 +122,8 @@ async function arrancar() {
     });
     avance(0.25, 'Repartiendo uniformes…');
     await copiarJuego(mp, lista);
+    const listos = await modelos;
+    globalThis.crearEscena = (lienzo) => new Escena(lienzo, listos);
     avance(0.9, 'Tocando la campana…');
     paso = 'El juego no pudo arrancar.';
     mp.runPython("import sys\nsys.path.insert(0, '/')\nfrom juego.principal import Aplicacion\napp = Aplicacion()");

@@ -17,8 +17,7 @@ CUADROS_HUD = 6
 CUADROS_ACCIONES = 4
 GUARDAR_CADA = 10000            # ms
 PAUSA_FINAL = 900               # ms entre que te agarran (o sales) y el panel
-DENSIDAD_MAXIMA = 3
-ALCANCE_TOQUE = 1.1             # casillas entre el toque y lo que se quiere usar
+ALCANCE_TOQUE = 0.95            # casillas entre el toque y lo que se quiere usar
 REPETIBLES = ('cavar', 'picar', 'trabajar')     # siguen solas mientras se mantiene el botón
 TECLAS_ACCION = {'KeyE': 0, 'Space': 0, 'Enter': 0, 'Digit1': 0, 'Digit2': 1, 'Digit3': 2}
 TECLAS_PANEL = {'KeyI': 'bolso', 'KeyM': 'plan', 'Escape': 'pausa', 'KeyP': 'pausa'}
@@ -37,6 +36,7 @@ class Aplicacion:
         self.danada = False
         self.ahora = 0.0
         self.ultimo = 0.0
+        self.ms = 16.0              # lo que tardó el último cuadro
         self.cuadros = 0
         self.guardado_en = 0.0
         self.final_en = 0.0
@@ -62,7 +62,8 @@ class Aplicacion:
     # --- Reloj ---
 
     def cuadro(self, t_ms: float):
-        dt = min((t_ms - self.ultimo) / 1000, DT_MAXIMO * PASOS_MAXIMOS)
+        self.ms = t_ms - self.ultimo
+        dt = min(self.ms / 1000, DT_MAXIMO * PASOS_MAXIMOS)
         self.ultimo = t_ms
         self.ahora = t_ms
         self.cuadros += 1
@@ -107,8 +108,8 @@ class Aplicacion:
         self.mundo.destacado = (self.acciones[0]['x'], self.acciones[0]['y']) if self.acciones else None
 
     def _dibujar(self, dt: float):
-        self.mundo.dibujar(dt, self.ahora / 1000)
-        self.controles.dibujar(self.mundo.ctx)
+        self.mundo.dibujar(dt, self.ahora / 1000, self.ms)
+        self.controles.dibujar()
 
     # --- Llamadas de la cáscara ---
 
@@ -125,12 +126,10 @@ class Aplicacion:
     def redimensionar(self):
         # Se mide el lienzo y no la ventana: en iOS innerHeight puede llegar atrasado al girar.
         ancho, alto = self.lienzo.clientWidth, self.lienzo.clientHeight
-        densidad = min(ventana.devicePixelRatio, DENSIDAD_MAXIMA)
-        self.densidad = densidad
-        self.controles.redimensionar(densidad)
+        self.controles.soltar()
         self._soltar_accion()
-        self.mundo.redimensionar(int(ancho * densidad), int(alto * densidad))
-        self.mundo.margenes = self.hud.margenes(densidad)
+        self.mundo.redimensionar(ancho, alto)
+        self.mundo.margenes = self.hud.margenes()
         self.quieto = False
 
     # --- Partida ---
@@ -178,7 +177,7 @@ class Aplicacion:
         objetivo = self.partida.objetivo()
         self.mundo.objetivo = objetivo
         self.hud.actualizar(self.partida, objetivo)
-        self.mundo.margenes = self.hud.margenes(self.densidad)
+        self.mundo.margenes = self.hud.margenes()
 
     def ir_al_titulo(self):
         if self.partida:
@@ -192,7 +191,7 @@ class Aplicacion:
 
     def amanecer(self):
         self.partida.continuar()
-        self.mundo.camara.lista = False
+        self.mundo.soltar_camara()
         self.atender_eventos()
         self.guardar()
         self.paneles.cerrar()
@@ -319,11 +318,13 @@ class Aplicacion:
         """Toque corto en el mundo: si cae sobre algo que se puede usar, lo usa."""
         if self.partida is None or self.paneles.abierto:
             return
-        cx, cy = self.mundo.casilla_en(x * self.densidad, y * self.densidad)
+        elegida, menor = None, ALCANCE_TOQUE
         for accion in self.acciones:
-            if abs(accion['x'] + 0.5 - cx) < ALCANCE_TOQUE and abs(accion['y'] + 0.5 - cy) < ALCANCE_TOQUE:
-                self._hacer(accion)
-                return
+            distancia = self.mundo.lejos(accion['x'], accion['y'], x, y)
+            if distancia < menor:
+                elegida, menor = accion, distancia
+        if elegida:
+            self._hacer(elegida)
 
     def _al_teclear(self, codigo: str) -> bool:
         """Teclas que no son de movimiento. Devuelve si la tecla se usó."""
