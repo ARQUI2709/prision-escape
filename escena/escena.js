@@ -383,6 +383,7 @@ export class Escena {
     const { puntos, sombra } = CALIDADES[this.calidad];
     this.dibujo.setPixelRatio(Math.min(window.devicePixelRatio || 1, puntos));
     this.dibujo.setSize(this.ancho, this.alto, false);
+    this.reparto.raya.value = 2.2 * this.dibujo.getPixelRatio();
     const { sol } = this.luces;
     sol.castShadow = sombra > 0;
     if (sombra && sol.shadow.mapSize.x !== sombra) {

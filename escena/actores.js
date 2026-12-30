@@ -124,11 +124,18 @@ class Postura {
   }
 }
 
-function materialSilueta(color) {
-  return new MeshBasicMaterial({
-    color, opacity: 0.55, depthFunc: GreaterDepth, depthWrite: false,
+/** A rayas, para que se lea como «detrás del muro» y no como parte de la ropa. `raya`: ancho en píxeles de la pantalla. */
+function materialSilueta(color, raya) {
+  const material = new MeshBasicMaterial({
+    color, opacity: 0.7, depthFunc: GreaterDepth, depthWrite: false,
     blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
   });
+  material.onBeforeCompile = (programa) => {
+    programa.uniforms.uRaya = raya;
+    programa.fragmentShader = `uniform float uRaya;\n${programa.fragmentShader}`.replace('void main() {', `void main() {
+      if (mod(gl_FragCoord.x + gl_FragCoord.y, uRaya * 2.0) < uRaya) discard;`);
+  };
+  return material;
 }
 
 export class Reparto {
@@ -138,7 +145,8 @@ export class Reparto {
     this.modelos = modelos;
     this.material = material;
     this.geometrias = {};
-    this.siluetas = { jugador: materialSilueta('#f8d364'), guardia: materialSilueta('#ff6a4d') };
+    this.raya = { value: 3 };
+    this.siluetas = { jugador: materialSilueta('#f8d364', this.raya), guardia: materialSilueta('#ff6a4d', this.raya) };
     this.actores = [];
     this.meta = new Postura(modelos.huesos.length);
   }

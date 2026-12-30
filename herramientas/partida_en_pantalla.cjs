@@ -8,7 +8,7 @@ const path = require('path');
 
 const RAIZ = path.join(__dirname, '..');
 const DIAS = 10;
-const SALTAR = 40;       // sin tarjeta de video, dibujar en 3D es lo más lento: se dibuja uno de cada tantos cuadros
+const SALTAR = 150;      // sin tarjeta de video, dibujar en 3D es lo más lento: se dibuja uno de cada tantos cuadros
 const PANTALLAS = { tunel: { width: 390, height: 844 }, malla: { width: 844, height: 390 } };
 const [cuales = 'ambas', carpeta] = process.argv.slice(2);
 const PUERTO = { ambas: 8399, tunel: 8398, malla: 8397 }[cuales];
