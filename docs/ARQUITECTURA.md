@@ -29,7 +29,7 @@ Posiciones en casillas con decimales; el centro de la casilla (3, 4) es (3.5, 4.
 ## API del núcleo: `juego.nucleo.partida.Partida`
 
 ```python
-Partida.nueva(semilla: int) -> Partida
+Partida.nueva(semilla: int) -> Partida      # en grupo: nueva(semilla, nombres). Ver COOPERATIVO.md
 Partida.desde_dict(d: dict) -> Partida      # lanza ValueError si los datos no son válidos
 p.a_dict() -> dict                          # solo tipos JSON
 p.actualizar(dt, mx, my)                    # mx, my en [-1, 1]: joystick analógico. dt se recorta a 0.05

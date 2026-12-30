@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 2.0.0 — sin publicar
+- El juego pasa de pixel art a 3D isométrico: personajes, cárcel, muebles, decoraciones y objetos nuevos, sombras, luz de noche y muros que bajan para no tapar la vista.
+- Modo cooperativo de 2 a 4 jugadores, cada uno en su teléfono, con un código de sala de 4 letras.
+- La celda tiene literas, los guardias vigilan a todos y la fuga de grupo termina cuando sale el último.
+- Interfaz, tipografías, portada e íconos nuevos.
+
 ## 1.0.0 — sin publicar
 - Primera versión: una cárcel, rutina diaria, guardias con visión, fabricación de objetos y dos rutas de fuga (túnel y malla).
 - Funciona sin conexión, en vertical y en horizontal, con guardado automático.
