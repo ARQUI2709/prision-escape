@@ -54,6 +54,8 @@ class Aplicacion:
         interfaz.addEventListener('click', self._al_pulsar)
         ventana.addEventListener('pointerup', self._al_subir_dedo)
         ventana.addEventListener('pointercancel', self._al_soltar_accion)
+        # Según la versión, iOS habilita el audio con pointerup, touchend o click: se intenta con los tres.
+        ventana.addEventListener('touchend', self._al_soltar_toque)
         self.redimensionar()
         self.ir_al_titulo()
 
@@ -260,7 +262,11 @@ class Aplicacion:
         evento.preventDefault()
         self._usar_boton(str(boton.dataset.juego), boton, evento.pointerId)
 
+    def _al_soltar_toque(self, _evento):
+        self.sonido.desbloquear()
+
     def _al_pulsar(self, evento):
+        self.sonido.desbloquear()
         boton = evento.target.closest('[data-accion]')
         if boton is not None:
             self.paneles.pulsar(str(boton.dataset.accion))

@@ -1,6 +1,6 @@
 # Fuga del Patio 4 — Plan de desarrollo
 
-Estado: Nivel 4/11 en curso (1–3 aprobados) · Última actualización: 2026-12-29
+Estado: Nivel 10/11 · falta publicar y probar en un iPhone real · Última actualización: 2026-12-30
 
 ## 1. Misión
 - **Problema:** tener un juego de fuga con estrategia y planeación que se pueda jugar en el iPhone en ratos cortos, sin instalar nada desde una tienda.
@@ -71,6 +71,35 @@ Detalle completo y contrato entre capas en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 ## 6. Reglas y validaciones
 Tabla completa con casos límite en [`ARQUITECTURA.md`](ARQUITECTURA.md#reglas-del-juego).
 
+## 7. Procesos repetitivos
+- Bucle de cuadros: la lógica avanza como máximo 0,05 s por paso y 3 pasos por cuadro; si el teléfono se atrasa, el juego va más lento en vez de saltar.
+- Rutas de guardias y presos: búsqueda incremental, máximo ~400 casillas por cuadro, con resultados en caché.
+- Guardado automático: cada 10 s, en cada cambio de actividad y al ocultar la app.
+
+## 8. Funciones principales
+Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopartidapartida).
+
+## 9. Integración (recorrido punta a punta)
+`herramientas/partida_en_pantalla.cjs` juega partidas completas usando solo joystick, botones y paneles. Ganó por ambas rutas en 3 a 4 días de juego, sin errores.
+
+## 10. Pruebas — 190/190 superadas
+| Qué | Resultado |
+|---|---|
+| Reglas de la lógica (pytest) | 190/190 |
+| Las mismas pruebas dentro de MicroPython | 190/190 |
+| Partida completa en pantalla: túnel (vertical) y malla (horizontal) | Ganadas las dos |
+| Equilibrio: 30 semillas por ruta | Ganadas 60 de 60; túnel 3–4 días, malla 2–6 días |
+| Sin conexión en subcarpeta, con partida guardada | Bien |
+| Tiempo de Python por cuadro | Media 0,5–0,7 ms acelerado, 0,8–2 ms en uso normal; el límite para 60 fps es 16 ms |
+
+**Sin verificar:** Safari en un iPhone real (fluidez, sonido, instalación). Solo se probó en Chromium emulando iPhone.
+
+## 11. Entrega y mantenimiento
+- **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
+- **Versión:** 1.0.0, candidata hasta probarla en un iPhone.
+- **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
+- **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython y la tipografía están copiados en el repositorio, así que no dependen de servicios de terceros.
+
 ## Registro de decisiones
 - 2026-12-29 — Lógica del juego en Python dentro del navegador — es el lenguaje pedido, e iOS no ejecuta Python de forma nativa.
 - 2026-12-29 — Una cárcel completa como v1 — permite jugar de principio a fin antes de crecer.
@@ -80,3 +109,5 @@ Tabla completa con casos límite en [`ARQUITECTURA.md`](ARQUITECTURA.md#reglas-d
 - 2026-12-29 — MicroPython en lugar de Pyodide — arranque casi instantáneo y descarga 27 veces menor.
 - 2026-12-29 — Se publica desde `main` — autorizado crear la rama cuando la v1 esté probada.
 - 2026-12-29 — Nombre: «Fuga del Patio 4».
+- 2026-12-30 — La malla solo se corta de noche y los guardias persiguen a 4,5 en vez de 4,7 — equilibrio: de día la fuga era trivial y de cerca casi nadie escapaba.
+- 2026-12-30 — La puerta del fondo del pasillo se deja como atajo — premia explorar con la ganzúa.

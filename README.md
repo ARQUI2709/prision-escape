@@ -9,7 +9,7 @@ Está hecho en **Python**: corre con [MicroPython](https://micropython.org) comp
 2. Toca **Compartir** → **Agregar a inicio**.
 3. Ábrelo desde el ícono. La primera vez necesita conexión; después no.
 
-La partida de Safari y la de la app instalada son independientes.
+La partida de Safari y la de la app instalada son independientes. Necesita iOS 16.4 o superior. Si no suena, revisa que el iPhone no esté en silencio.
 
 ## Controles
 | Acción | iPhone | Teclado |
@@ -27,6 +27,7 @@ Requiere Python 3.10 o superior. No hay que compilar nada.
 python3 herramientas/servir.py           # http://localhost:8000
 python3 -m pytest -q                     # pruebas de la lógica
 node herramientas/probar_micropython.mjs # las mismas pruebas en el motor del teléfono
+node herramientas/partida_en_pantalla.cjs # juega partidas completas en el navegador (requiere Playwright)
 python3 herramientas/generar_sprites.py  # vuelve a dibujar los gráficos (requiere Pillow)
 python3 herramientas/empaquetar.py       # antes de publicar: versión y lista de archivos
 ```
