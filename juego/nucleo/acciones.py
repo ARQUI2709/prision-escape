@@ -2,7 +2,7 @@
 
 Una acción es un dict {'id', 'texto', 'x', 'y', 'ilegal', 'bloqueo'}; (x, y) es la casilla afectada.
 """
-from juego.datos.mapa_patio4 import CAMA, ESCONDITE, HUECO, TENDERA
+from juego.datos.mapa_patio4 import ESCONDITE, HUECO, TENDERA
 from juego.datos.objetos import OBJETOS, PAGO_PIEZA, PIEZAS_POR_DIA
 from juego.datos.textos import ACCIONES, BLOQUEOS, CHARLAS, MENSAJES
 from juego.nucleo.jugador import SUPERFICIE, TUNEL
@@ -70,10 +70,11 @@ def _contenedor(p, x: int, y: int, lista: list):
 
 
 def _cama(p, x: int, y: int, lista: list):
-    if x != CAMA[0] or y not in (CAMA[1], CAMA[1] + 1):
+    cx, cy = p.cama
+    if x != cx or y not in (cy, cy + 1):
         return
     if p.cama_muneco:
-        lista.append(_crear('quitar_muneco', CAMA[0], CAMA[1], 'bolso_lleno' if p.bolso.lleno else ''))
+        lista.append(_crear('quitar_muneco', cx, cy, 'bolso_lleno' if p.bolso.lleno else ''))
         return
     bloqueo = ''
     if not p.es_noche:
@@ -82,8 +83,8 @@ def _cama(p, x: int, y: int, lista: list):
         bloqueo = 'buscado'
     elif p.tunel.a_la_vista:
         bloqueo = 'hueco_abierto'
-    lista.append(_crear('dormir', CAMA[0], CAMA[1], bloqueo))
-    lista.append(_crear('poner_muneco', CAMA[0], CAMA[1], '' if p.bolso.tiene('muneco') else 'muneco'))
+    lista.append(_crear('dormir', cx, cy, bloqueo))
+    lista.append(_crear('poner_muneco', cx, cy, '' if p.bolso.tiene('muneco') else 'muneco'))
 
 
 def _hueco(p, x: int, y: int, lista: list):
@@ -191,6 +192,21 @@ _SEGUN_DIBUJO = {
 
 def completar(p, id_accion: str, x: int, y: int):
     _EFECTOS[id_accion](p, x, y)
+
+
+def ya_la_hizo_otro(p, accion: dict) -> bool:
+    """Lo que estaba haciendo ya no hace falta: un compañero terminó primero."""
+    x = accion['x']
+    y = accion['y']
+    if accion['id'] == 'cavar':
+        return p.tunel.es_cavada(x, y)
+    if accion['id'] == 'picar':
+        return p.tunel.abierto or p.tunel.tapado
+    if accion['id'] == 'cortar':
+        return p.mapa.malla_cortada(x, y)
+    if accion['id'] == 'ganzua':
+        return p.mapa.puerta_abierta(x, y)
+    return accion['id'] == 'esculcar' and p.mapa.esculcado(x, y)
 
 
 def _esculcar(p, x: int, y: int):

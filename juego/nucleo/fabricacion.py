@@ -20,13 +20,19 @@ def listar_recetas(bolso) -> list:
     return lista
 
 
-def fabricar(bolso, id_objeto) -> bool:
+def alcanza(bolso, id_objeto) -> bool:
     ingredientes = buscar_receta(id_objeto)
     if ingredientes is None:
         return False
     for ingrediente in ingredientes:
         if not bolso.tiene(ingrediente):
             return False
-    for ingrediente in ingredientes:
+    return True
+
+
+def fabricar(bolso, id_objeto) -> bool:
+    if not alcanza(bolso, id_objeto):
+        return False
+    for ingrediente in buscar_receta(id_objeto):
         bolso.quitar(ingrediente)
     return bolso.agregar(id_objeto)

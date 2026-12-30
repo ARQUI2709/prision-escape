@@ -1,7 +1,8 @@
 """El preso que controla la persona: camina con joystick, choca por ejes y se acomoda en las esquinas."""
 from math import sqrt
 
-from juego.datos.mapa_patio4 import ANCHO, INICIO
+from juego.datos.mapa_patio4 import ANCHO, INICIOS
+from juego.datos.textos import NOMBRE_SOLO
 from juego.nucleo.movimiento import MEDIO_CUERPO, direccion, mover_en_x, mover_en_y
 from juego.nucleo.personaje import Personaje
 from juego.nucleo.reglas import PASOS_POR_CASILLA, ZONA_MUERTA
@@ -16,9 +17,21 @@ _QUIETO = 0.0005
 
 
 class Jugador(Personaje):
-    def __init__(self):
-        Personaje.__init__(self, INICIO[0] + 0.5, INICIO[1] + 0.5)
+    """El cuerpo del preso y lo que los demás ven de él."""
+
+    def __init__(self, i: int = 0, nombre: str = NOMBRE_SOLO):
+        Personaje.__init__(self, INICIOS[i][0] + 0.5, INICIOS[i][1] + 0.5)
         self.capa = SUPERFICIE
+        self.i = i                  # su puesto en la partida, de 0 a 3
+        self.nombre = nombre
+        self.estado = 'jugando'
+        self.durmiendo = False      # acostado, esperando a los demás
+        self.accion = ''            # id de lo que está haciendo
+        self.muneco = False         # hay un muñeco en su cama
+
+    def ir_a_celda(self):
+        self.capa = SUPERFICIE
+        self.colocar(INICIOS[self.i][0] + 0.5, INICIOS[self.i][1] + 0.5)
 
     def caminar(self, libre, mx: float, my: float, distancia_maxima: float) -> float:
         """Mueve según el joystick y devuelve la distancia que de verdad avanzó."""

@@ -2,11 +2,14 @@
 
 Cada plan es un generador que entrega el joystick (mx, my) de cada cuadro. Si lo persiguen o lo
 atrapan, el plan se abandona y vuelve a empezar desde la situación en que haya quedado.
+
+Un Grupo son varios bots en la misma partida. Se ayudan como lo haría un grupo que conversa: cuentan entre todos lo que
+ya tienen, dejan todo en el escondite y de noche unos abren el camino y los demás salen cuando está listo.
 """
 from math import cos, sin, sqrt
 
 from juego.datos.mapa_patio4 import (
-    ALTO, ANCHO, CAMA, ESCONDITE, FILAS, HUECO, PUERTA_CELDA, ROCAS, SOLIDOS, TENDERA,
+    ALTO, ANCHO, ESCONDITE, FILAS, HUECO, LITERAS, PUERTA_CELDA, ROCAS, SOLIDOS, TENDERA,
 )
 from juego.datos.objetos import OBJETOS, RECETAS
 from juego.nucleo.reflectores import posiciones
@@ -25,6 +28,11 @@ LLEVAR = {
     'tunel': ('pala', 'tapete', 'muneco', 'arepa', 'tinto'),
     'malla': ('ganzua', 'cortafrio', 'muneco'),
 }
+# En grupo, lo que lleva de noche cada uno según su turno; los demás solo llevan su muñeco
+LLEVAR_EN_GRUPO = {
+    'tunel': (('muneco', 'pala', 'tapete', 'arepa', 'tinto'), ('muneco', 'pala', 'arepa', 'tinto')),
+    'malla': (('muneco', 'ganzua', 'cortafrio'),),
+}
 PUERTA_PATIO = (26, 28)
 CORTE_PATIO = (15, 37)       # aquí no llega la luz de los reflectores
 CORTE_AFUERA = (15, 41)
@@ -42,9 +50,10 @@ CAJONES = [(x, y) for y in range(ALTO) for x in range(ANCHO) if letra(x, y) == '
 
 
 class Bot:
-    def __init__(self, partida, ruta, saquea_celdas=True):
+    def __init__(self, partida, ruta, saquea_celdas=True, grupo=None):
         self.p = partida
         self.ruta = ruta
+        self.grupo = grupo
         self.saquea_celdas = saquea_celdas
         self.rocas = []             # solo las que ya vio
         self.plan = self.vivir()
@@ -63,12 +72,20 @@ class Bot:
         return self.p.estado == 'libre'
 
     def cuadro(self):
+        mx, my = self.decidir()
+        self.p.actualizar(DT, mx, my)
+        self.p.tomar_eventos()
+
+    def decidir(self):
+        """Hace lo que toque y devuelve el joystick de este cuadro."""
         p = self.p
         self.cuadros += 1
         if p.estado == 'calabozo':
             p.continuar()
             self.plan = self.vivir()
             self.huyendo = False
+            if p.estado == 'calabozo':      # los demás siguen: toca esperar
+                return QUIETO
         if p.persecucion != self.huyendo:
             self.huyendo = p.persecucion
             if self.huyendo:
@@ -77,9 +94,7 @@ class Bot:
             else:
                 self.evadidas += 1
                 self.plan = self.vivir()
-        mx, my = next(self.plan)
-        p.actualizar(DT, mx, my)
-        p.tomar_eventos()
+        return next(self.plan)
 
     # --- moverse ---
     def aqui(self):
@@ -98,6 +113,9 @@ class Bot:
             libre[y * ANCHO + x] = 1 if p.mapa.puerta_abierta(x, y) else 0
         for x, y in p.mapa.cortes:
             libre[y * ANCHO + x] = 1
+        if p.mapa.segunda_litera:
+            x, y = LITERAS[1]
+            libre[y * ANCHO + x] = libre[(y + 1) * ANCHO + x] = 0
         return libre
 
     def camino(self, meta, evitar=None):
@@ -185,11 +203,24 @@ class Bot:
 
     # --- cosas ---
     def cuenta(self, id_objeto):
+        """Cuántos hay a mano: en el escondite y en el bolso propio o de cualquiera del grupo."""
         total = 0
-        for casilla in self.p.bolso.casillas + self.p.escondite.casillas:
+        casillas = list(self.p.escondite.casillas)
+        for bot in self.companeros() or [self]:
+            casillas += bot.p.bolso.casillas
+        for casilla in casillas:
             if casilla[0] == id_objeto:
                 total += 1
         return total
+
+    def companeros(self):
+        """Los bots del grupo que no se han fugado, por turno y contándose a sí mismo; vacío si juega solo."""
+        return [bot for bot in self.grupo.bots if bot.p.estado != 'libre'] if self.grupo else []
+
+    def turno(self):
+        """El primero que siga en juego abre el camino."""
+        activos = [bot for bot in self.companeros() if bot.p.estado == 'jugando']
+        return activos.index(self) if self in activos else 0
 
     def pendientes(self):
         """{producto: cuántos faltan} de la ruta elegida."""
@@ -199,8 +230,9 @@ class Bot:
             cuantos -= self.cuenta(producto)
             if producto == 'tapete' and p.tunel.tapado:
                 cuantos -= 1
-            if producto == 'muneco' and p.cama_muneco:
-                cuantos -= 1
+            if producto == 'muneco':        # uno por cama
+                bots = self.companeros() or [self]
+                cuantos += len(bots) - 1 - len([bot for bot in bots if bot.p.cama_muneco])
             if producto == 'pala' and len(p.tunel.cavadas) > 8:
                 cuantos -= 1
             if cuantos > 0:
@@ -292,7 +324,7 @@ class Bot:
 
     def contarse(self, actividad):
         if actividad == 'conteo' and self.p.cama_muneco:
-            yield from self.usar_en(CAMA, 'quitar_muneco')
+            yield from self.usar_en(self.p.cama, 'quitar_muneco')
         if actividad == 'conteo':
             yield from self.organizar(())
         yield from self.ir((19, 13))
@@ -363,6 +395,9 @@ class Bot:
         if p.zona != 'celda_propia' and p.es_noche and self.ruta == 'malla' and p.bolso.tiene('cortafrio'):
             yield from self.noche_de_malla()
             return
+        if self.grupo:
+            yield from self.noche_en_grupo()
+            return
         yield from self.ir((17, 17))
         yield from self.organizar(LLEVAR[self.ruta])
         while p.actividad == 'celda' and not p.es_noche:
@@ -375,14 +410,70 @@ class Bot:
                 yield from self.noche_de_malla()
         yield from self.acostarse()
 
+    def noche_en_grupo(self):
+        """Uno o dos abren el camino; los demás esperan en la celda con el muñeco puesto y salen cuando esté abierto."""
+        p = self.p
+        yield from self.ir((17, 17))
+        yield from self.organizar(())       # primero dejan todo, luego cada uno toma lo suyo
+        while p.actividad == 'celda' and not p.es_noche:
+            yield QUIETO
+        self.tomar(self.lo_que_llevo())
+        tarde = p.minuto >= HORA_LIMITE_NOCHE and not self.camino_abierto()
+        if (self.pendientes() and not self.camino_abierto()) or tarde:
+            yield from self.acostarse()
+            return
+        if not p.cama_muneco:
+            yield from self.usar_en(p.cama, 'poner_muneco')
+        while p.es_noche and p.zona == 'celda_propia' and not self.camino_abierto():
+            if p.bolso.tiene('pala'):
+                yield from self.noche_de_tunel()
+                break
+            if p.bolso.tiene('cortafrio'):
+                yield from self.noche_de_malla()
+                break
+            if not self.alguien_afuera():
+                break
+            yield QUIETO
+        if self.camino_abierto() and p.es_noche:
+            if self.ruta == 'tunel':
+                yield from self.noche_de_tunel()
+            else:
+                yield from self.noche_de_malla()
+        yield from self.acostarse()
+
+    def lo_que_llevo(self):
+        turnos = LLEVAR_EN_GRUPO[self.ruta]
+        return turnos[self.turno()] if self.turno() < len(turnos) else ('muneco',)
+
+    def tomar(self, llevar):
+        """Uno de cada cosa, junto al escondite."""
+        for id_objeto in llevar:
+            if self.en_escondite(id_objeto) >= 0 and not self.p.bolso.tiene(id_objeto):
+                if id_objeto != 'muneco' or not self.p.cama_muneco:
+                    self.p.sacar(self.en_escondite(id_objeto))
+
+    def camino_abierto(self):
+        """Ya se puede llegar hasta afuera."""
+        if self.ruta == 'tunel':
+            return self.fondo() != HUECO
+        return self.p.mapa.malla_cortada(CORTE_AFUERA[0], CORTE_AFUERA[1])
+
+    def alguien_afuera(self):
+        """Algún compañero sigue abriendo el camino."""
+        herramienta = 'pala' if self.ruta == 'tunel' else 'cortafrio'
+        for bot in self.companeros():
+            if bot is not self and bot.p.estado == 'jugando' and not bot.p.durmiendo and bot.p.bolso.tiene(herramienta):
+                return True
+        return False
+
     def acostarse(self):
         p = self.p
         if p.zona != 'celda_propia' or not p.es_noche:
             return
         if p.cama_muneco:
-            yield from self.usar_en(CAMA, 'quitar_muneco')
+            yield from self.usar_en(self.p.cama, 'quitar_muneco')
         yield from self.organizar(())
-        yield from self.usar_en((CAMA[0], CAMA[1] + 1), 'dormir')
+        yield from self.usar_en((self.p.cama[0], self.p.cama[1] + 1), 'dormir')
 
     def salir_del_hueco(self):
         yield from self.ir(HUECO)
@@ -391,7 +482,7 @@ class Bot:
     def noche_de_tunel(self):
         p = self.p
         if not p.cama_muneco:
-            yield from self.usar_en(CAMA, 'poner_muneco')
+            yield from self.usar_en(self.p.cama, 'poner_muneco')
         while not p.tunel.abierto and self.puede('picar'):
             yield from self.usar_en(HUECO, 'picar')
         if not p.tunel.tapado:
@@ -468,14 +559,14 @@ class Bot:
         p = self.p
         if p.zona == 'celda_propia' and not p.mapa.puerta_abierta(PUERTA_CELDA[0], PUERTA_CELDA[1]):
             if not p.cama_muneco:
-                yield from self.usar_en(CAMA, 'poner_muneco')
+                yield from self.usar_en(self.p.cama, 'poner_muneco')
             yield from self.ir((18, 16))
             while not self.despejado((18, 14), 8):
                 yield QUIETO
             yield from self.usar_en(PUERTA_CELDA, 'ganzua')
         while p.es_noche:
             if p.mapa.malla_cortada(CORTE_AFUERA[0], CORTE_AFUERA[1]):
-                yield from self.escurrirse((CORTE_AFUERA[0], CORTE_AFUERA[1] + 1))
+                yield from self.escurrirse(self.siguiente_tramo())
             elif p.mapa.malla_cortada(CORTE_PATIO[0], CORTE_PATIO[1]):
                 yield from self.escurrirse((CORTE_PATIO[0], CORTE_PATIO[1] - 1))
                 yield from self.trabajar_a_escondidas((CORTE_AFUERA[0], CORTE_AFUERA[1] - 1), CORTE_AFUERA, 'cortar', 5)
@@ -486,6 +577,15 @@ class Bot:
                 yield from self.escurrirse((PUERTA_PATIO[0], PUERTA_PATIO[1] - 1))
                 yield from self.trabajar_a_escondidas(None, PUERTA_PATIO, 'ganzua', 2.8)
             yield QUIETO
+
+    def siguiente_tramo(self):
+        """Con todo abierto, el bot solo va derecho afuera; quien sale después de otro cruza la prisión por partes."""
+        y = self.aqui()[1]
+        if self.grupo and y < PUERTA_PATIO[1] - 1:
+            return PUERTA_PATIO[0], PUERTA_PATIO[1] - 1
+        if self.grupo and y < CORTE_PATIO[1] - 1:
+            return CORTE_PATIO[0], CORTE_PATIO[1] - 1
+        return CORTE_AFUERA[0], CORTE_AFUERA[1] + 1
 
     def trabajar_a_escondidas(self, puesto, casilla, id_accion, segundos):
         """Espera un rato sin luces ni guardias cerca, va al `puesto` si hace falta y hace la acción."""
@@ -649,3 +749,26 @@ class Bot:
                 mejor_nota = nota
                 mejor = i
         return self.camino((mejor % ANCHO, mejor // ANCHO), lambda i: de_ellos[i] <= 1) or [self.aqui()]
+
+
+class Grupo:
+    """De 1 a 4 bots en la misma partida, cada uno con su vista."""
+
+    def __init__(self, partida, ruta):
+        self.p = partida
+        self.bots = [Bot(partida.vista(i), ruta, True, self) for i in range(4) if partida.vista(i)]
+
+    def jugar(self, dias):
+        """Juega hasta que todos ganen o hasta que pasen `dias`. Devuelve True si escaparon todos."""
+        while not self.p.terminada and self.p.dia <= dias:
+            self.cuadro()
+        return self.p.terminada
+
+    def cuadro(self):
+        mandos = [QUIETO] * 4
+        for bot in self.bots:
+            if bot.p.estado != 'libre':
+                mandos[bot.p.yo] = bot.decidir()
+        self.p.actualizar_todos(DT, mandos)
+        for bot in self.bots:
+            bot.p.tomar_eventos()

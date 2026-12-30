@@ -57,6 +57,11 @@ ALCANCE_TIENDA = 3.0
 ACTIVIDADES_TIENDA = ('patio', 'libre')
 MAXIMO_ACCIONES = 3
 
+# Cooperativo
+CASILLAS_POR_COMPANERO = 4      # espacio extra en el escondite por cada jugador de más
+LARGO_NOMBRE = 12
+PAUSA_SIN_NADIE = 2.0           # segundos entre que cae el último y amanece
+
 # Puntaje
 PUNTAJE_BASE = 2000
 PUNTAJE_POR_DIA = 150

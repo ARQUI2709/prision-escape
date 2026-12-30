@@ -1,6 +1,7 @@
 """Textos y diálogos del juego. Personajes y situaciones ficticios."""
 
 TITULO = 'Fuga del Patio 4'
+NOMBRE_SOLO = 'Tú'
 LEMA = 'Entraste por error. Vas a salir por terco.'
 
 BIENVENIDA = (
@@ -143,6 +144,12 @@ MENSAJES = {
     'persecucion': '¡Te corretean! Piérdete de vista',
     'perdido': 'Te perdieron el rastro',
     'amanecer': 'Día {}. A formar',
+    'acostado': 'Te acostaste. Falta: {}',
+    'otro_acostado': '{} ya se acostó',
+    'otro_atrapado': 'Agarraron a {}: sale a las 06:00',
+    'otro_libre': '¡{} se fugó!',
+    'otro_llego': '{} llegó a la celda',
+    'otro_se_fue': '{} se fue',
 }
 
 # Guía de la flecha

@@ -1,62 +1,47 @@
-"""La partida: une todas las piezas y es lo único que usa la interfaz."""
+"""La partida: la cárcel andando con 1 a 4 jugadores.
+
+Partida es también la Vista del jugador 0 (el anfitrión): con un solo jugador es todo lo que usa la interfaz.
+Los puestos son fijos: si alguien se va, los demás conservan su número y el suyo queda para el próximo que llegue.
+"""
 from juego.datos.horario import FALTAS, FIN_DIA, HORA_REQUISA, INICIO_DIA, MINUTOS_POR_SEGUNDO
-from juego.datos.mapa_patio4 import CALABOZO, ESCONDITE, HUECO, INICIO, TENDERA
-from juego.datos.objetos import CASILLAS_BOLSO, CASILLAS_ESCONDITE, OBJETOS, PESOS_INICIALES
-from juego.datos.textos import ACCIONES, MENSAJES
-from juego.nucleo import acciones, fabricacion, guardado, guia, reflectores, reglas
-from juego.nucleo.azar import Azar
-from juego.nucleo.botin import Botin
-from juego.nucleo.guardias import crear_guardias
-from juego.nucleo.inventario import Inventario
-from juego.nucleo.jugador import SUPERFICIE, TUNEL, Jugador
-from juego.nucleo.mapa import Mapa
-from juego.nucleo.presos import crear_presos, repartir
-from juego.nucleo.rutas import Rutas
-from juego.nucleo.rutina import INICIO_NOCHE, Rutina
-from juego.nucleo.tunel import Tunel
-from juego.nucleo.vigilancia import LUGAR_CELDA, Vigilancia, calcular_situacion
+from juego.datos.mapa_patio4 import JUGADORES_MAXIMOS, PUERTA_CELDA
+from juego.datos.objetos import OBJETOS
+from juego.datos.textos import MENSAJES, NOMBRE_SOLO
+from juego.nucleo import guardado, reflectores, reglas
+from juego.nucleo.carcel import Carcel
+from juego.nucleo.ficha import acotar
+from juego.nucleo.jugador import SUPERFICIE, TUNEL
+from juego.nucleo.presos import repartir
+from juego.nucleo.revisar import limpiar_nombre
+from juego.nucleo.rutina import INICIO_NOCHE
+from juego.nucleo.vigilancia import LUGAR_CELDA, mover_guardias
+from juego.nucleo.vista import Vista
 
-MAXIMO_EVENTOS = 200
-SONIDO_AL_HACER = {'picar': 'cavar', 'cavar': 'cavar', 'cortar': 'cortar'}
-SEGUNDOS_ENTRE_SONIDOS = 0.75
+QUIETO = (0.0, 0.0)
+# Lo que puede pedir un invitado: nombre del método y tipo de su único dato (None si no lleva)
+PEDIDOS = {
+    'iniciar_accion': str, 'fabricar': str, 'usar': int, 'botar': int, 'guardar': int, 'sacar': int, 'comprar': int,
+    'continuar': None,
+}
+MAXIMO_TEXTO = 20
 
 
-class Partida:
-    def __init__(self, semilla: int = 1):
-        self.azar = Azar(semilla)
-        self.rutina = Rutina()
-        self.mapa = Mapa()
-        self.rutas = Rutas()
-        self.tunel = Tunel()
-        self.jugador = Jugador()
-        self.guardias = crear_guardias()
-        self.presos = crear_presos()
-        self.vigilancia = Vigilancia(self.guardias)
-        self.botin = Botin(self.azar)
-        self.bolso = Inventario(CASILLAS_BOLSO)
-        self.escondite = Inventario(CASILLAS_ESCONDITE)
-        self.estado = 'jugando'
-        self.resumen = None
-        self.dia = 1
-        self.energia = 100.0
-        self.pesos = PESOS_INICIALES
-        self.piezas_hoy = 0
-        self.ya_comio = False
-        self.tiempo_en_sitio = 0.0      # segundos en la zona que tocaba durante esta actividad
-        self.cama_muneco = False
-        self.veces_atrapado = 0
-        self.charlas = {}               # siguiente frase de cada persona
-        self.reflectores = []
-        self.accion_en_curso = None
-        self._segundos_accion = 0.0
-        self._acto_notado = False
-        self._eventos = []
+class Partida(Vista):
+    def __init__(self, semilla: int = 1, nombre: str = NOMBRE_SOLO):
+        Vista.__init__(self, self, Carcel(semilla), 0, nombre)
+        self.azar = self.carcel.azar
+        self.presentes = [self]             # una Vista por jugador, por orden de puesto
+        self._sin_nadie = 0.0               # segundos desde que nadie está en juego
+        self.acomodar()
 
     # --- Crear, guardar y cargar -----------------------------------------------------------
 
     @staticmethod
-    def nueva(semilla: int):
-        p = Partida(semilla)
+    def nueva(semilla: int, nombres=(NOMBRE_SOLO,)):
+        """De 1 a 4 nombres; el primero es el del anfitrión."""
+        p = Partida(semilla, limpiar_nombre(nombres[0], 0))
+        for i, nombre in enumerate(nombres[1:JUGADORES_MAXIMOS]):
+            p.sentar(i + 1, limpiar_nombre(nombre, i + 1))
         p.botin.renovar()
         repartir(p.presos, p.momento, p.azar)
         return p
@@ -65,455 +50,413 @@ class Partida:
     def desde_dict(d: dict):
         return guardado.cargar(Partida(1), d)
 
+    @staticmethod
+    def retomar(d: dict, nombres: list):
+        """Una partida guardada con el grupo de hoy: quien está en nombres[i] queda en el puesto i.
+
+        ValueError si `d` no sirve. El anfitrión (0) sigue con lo del puesto 0 aunque cambie de nombre. Los demás
+        recuperan lo suyo si su nombre es el mismo; los nuevos entran como en sumar_jugador, y lo de quien no vino
+        queda en el escondite.
+        """
+        p = Partida.desde_dict(d)
+        p._reunir([limpiar_nombre(nombre, i) for i, nombre in enumerate(nombres[:JUGADORES_MAXIMOS])])
+        return p
+
     def a_dict(self) -> dict:
         return guardado.a_dict(self)
 
-    # --- Lectura ---------------------------------------------------------------------------
+    # --- El grupo --------------------------------------------------------------------------
 
-    @property
-    def minuto(self) -> float:
-        return self.rutina.minuto
+    def vista(self, i):
+        """La vista del jugador `i`, o None si ese puesto está vacío."""
+        for vista in self.presentes:
+            if vista.yo == i and not isinstance(i, bool):
+                return vista
+        return None
 
-    @property
-    def actividad(self) -> str:
-        return self.rutina.actividad
+    def sumar_jugador(self, nombre) -> int:
+        """Entra alguien nuevo: en la celda, o en el calabozo si ya la cerraron. Devuelve su puesto, o -1."""
+        i = 0
+        while self.vista(i):
+            i += 1
+        if i >= JUGADORES_MAXIMOS or self.terminada:
+            return -1
+        self._contar_a_otros(self._recibir(i, limpiar_nombre(nombre, i)), MENSAJES['otro_llego'])
+        return i
 
-    @property
-    def actividad_nombre(self) -> str:
-        return self.rutina.nombre
+    def _recibir(self, i: int, nombre: str):
+        """Entra a una partida que ya empezó."""
+        vista = self.sentar(i, nombre)
+        vista.tiempo_en_sitio = float(reglas.SEGUNDOS_EN_SITIO)     # no le cobran la falta de lo que ya empezó
+        if self.es_noche and not self.mapa.puerta_abierta(PUERTA_CELDA[0], PUERTA_CELDA[1]):
+            vista.encerrar('llegada', [])
+        return vista
 
-    @property
-    def actividad_restante(self) -> float:
-        return self.rutina.restante
+    def sentar(self, i: int, nombre: str):
+        """Crea la vista de un jugador nuevo en el puesto `i`, en su celda y con lo de quien empieza."""
+        vista = Vista(self, self.carcel, i, self._nombre_libre(nombre))
+        self.presentes.append(vista)
+        self.presentes.sort(key=_por_puesto)
+        self.acomodar()
+        return vista
 
-    @property
-    def momento(self) -> str:
-        return self.rutina.momento
+    def retirar_jugador(self, i):
+        """Se va un invitado: lo que llevaba queda en el escondite hasta donde quepa. El anfitrión no puede irse."""
+        vista = self.vista(i)
+        if vista is None or vista is self:
+            return
+        vista.vigilancia.dejar_de_mirar()
+        self.rutas.dejar_de_perseguir(i)
+        for casilla in vista.bolso.casillas:
+            self.escondite.recibir(casilla)
+        if vista.cama_muneco:
+            self.escondite.agregar('muneco')
+        self.presentes.remove(vista)
+        self.acomodar()
+        self._contar_a_otros(vista, MENSAJES['otro_se_fue'])
+        self.emitir('guardar', None)
 
-    @property
-    def zonas_permitidas(self) -> tuple:
-        return self.rutina.zonas
+    def _reunir(self, nombres: list):
+        """Deja en los puestos 0, 1, 2… a los de `nombres`, en ese orden y sin avisarle a nadie."""
+        vienen = [self]                     # la vista guardada de cada uno, o None si es nuevo
+        for nombre in nombres[1:]:
+            suyas = [vista for vista in self.presentes if vista.nombre == nombre and vista not in vienen]
+            vienen.append(suyas[0] if suyas else None)
+        for vista in list(self.presentes):
+            if vista not in vienen:
+                self.retirar_jugador(vista.yo)
+        self.presentes = [self]
+        if nombres:
+            self.jugador.nombre = nombres[0]
+        for i in range(1, len(vienen)):
+            if vienen[i] is None:
+                self._recibir(i, nombres[i])
+            else:
+                vienen[i].cambiar_puesto(i, self._nombre_libre(nombres[i]))
+                self.presentes.append(vienen[i])
+        self.acomodar()
+        for vista in self.presentes:
+            vista.tomar_eventos()
 
-    @property
-    def en_gracia(self) -> bool:
-        return self.rutina.en_gracia
+    def acomodar(self):
+        self.carcel.acomodar([vista.jugador for vista in self.presentes])
 
-    @property
-    def es_noche(self) -> bool:
-        return self.rutina.es_noche
+    def _nombre_libre(self, nombre: str) -> str:
+        """Dos personas con el mismo nombre no se distinguen: la segunda lleva número."""
+        usados = [vista.nombre for vista in self.presentes]
+        libre = nombre
+        numero = 2
+        while libre in usados:
+            libre = f'{nombre[:reglas.LARGO_NOMBRE - 2]} {numero}'
+            numero += 1
+        return libre
 
-    @property
-    def oscuridad(self) -> float:
-        return self.rutina.oscuridad
+    def _contar_a_otros(self, vista, texto: str):
+        for otra in self.presentes:
+            if otra is not vista:
+                otra.avisar(texto.format(vista.nombre))
 
-    @property
-    def zona(self) -> str:
-        return self.mapa.zona(self.jugador.x, self.jugador.y)
+    def _jugando(self) -> list:
+        return [vista for vista in self.presentes if vista.jugador.estado == 'jugando']
 
-    @property
-    def situacion(self) -> str:
-        return calcular_situacion(self.rutina, self.zona, self.jugador.capa)
+    def _cuerpos(self) -> list:
+        """Posiciones x, y, x, y… de los que siguen en juego: ni puertas ni mallas se cierran sobre ellos."""
+        cuerpos = []
+        for vista in self._jugando():
+            cuerpos.append(vista.jugador.x)
+            cuerpos.append(vista.jugador.y)
+        return cuerpos
 
-    @property
-    def sospecha(self) -> float:
-        return self.vigilancia.sospecha
+    # --- Pedidos de los invitados ----------------------------------------------------------
 
-    @property
-    def persecucion(self) -> bool:
-        return self.vigilancia.persecucion
+    def ejecutar(self, i, pedido) -> bool:
+        """Hace lo que pide el jugador `i`: [nombre], [nombre, dato] o [nombre, casilla, id del objeto que espera ahí].
 
-    @property
-    def visto(self) -> bool:
-        return self.vigilancia.visto
-
-    @property
-    def alcanza_para_algo(self) -> bool:
-        for articulo in self.tienda():
-            if articulo['alcanza']:
-                return True
-        return False
-
-    def hora_texto(self) -> str:
-        return self.rutina.hora_texto()
-
-    # --- Eventos ---------------------------------------------------------------------------
-
-    def tomar_eventos(self) -> list:
-        eventos = self._eventos
-        self._eventos = []
-        return eventos
-
-    def emitir(self, tipo: str, dato):
-        self._eventos.append((tipo, dato))
-        if len(self._eventos) > MAXIMO_EVENTOS:     # nadie los está leyendo
-            self._eventos.pop(0)
-
-    def sonar(self, sonido: str):
-        self.emitir('sonido', sonido)
-
-    def avisar(self, texto: str, sonido: str = ''):
-        self.emitir('mensaje', texto)
-        if sonido:
-            self.sonar(sonido)
-
-    def rechazar(self, texto: str) -> bool:
-        self.avisar(texto, 'error')
-        return False
+        El pedido viene de otro teléfono: si algo no es exactamente como debe ser, no hace nada.
+        """
+        vista = self.vista(i)
+        if vista is None:
+            return False
+        vista.pedidos_atendidos += 1
+        if not isinstance(pedido, (list, tuple)) or not pedido or not isinstance(pedido[0], str):
+            return False
+        nombre = pedido[0]
+        if nombre not in PEDIDOS:
+            return False
+        tipo = PEDIDOS[nombre]
+        if tipo is None:
+            return len(pedido) == 1 and _continuar(vista)
+        if len(pedido) not in (2, 3) or isinstance(pedido[1], bool) or not isinstance(pedido[1], tipo):
+            return False
+        dato = pedido[1]
+        if tipo is str:
+            if len(pedido) == 3 or len(dato) > MAXIMO_TEXTO:
+                return False
+        elif len(pedido) == 3:
+            dato = _ubicar(_lista_de(vista, nombre), dato, pedido[2])
+        return bool(getattr(vista, nombre)(dato))
 
     # --- Cada cuadro -----------------------------------------------------------------------
 
     def actualizar(self, dt, mx, my):
-        if self.estado != 'jugando':
-            return
-        dt = _acotar(dt, 0.0, reglas.DT_MAXIMO)
+        """Avanza la partida moviendo solo al jugador 0."""
+        self.actualizar_todos(dt, ((mx, my),))
+
+    def actualizar_todos(self, dt, mandos):
+        """Avanza un cuadro. `mandos` trae el joystick (mx, my) de cada puesto; el que falte está quieto."""
+        dt = acotar(dt, 0.0, reglas.DT_MAXIMO)
         if dt == 0:
             return
+        self.carcel.segundos += dt
+        jugando = self._jugando()
+        if not jugando:
+            self._esperar_amanecer(dt)
+            return
+        if jugando[0].durmiendo and self._saltar_noche():       # el que faltaba cayó, se fugó o se fue
+            return
         self._avanzar_reloj(dt)
-        self._mover_jugador(dt, _acotar(mx, -1.0, 1.0), _acotar(my, -1.0, 1.0))
-        if self.estado != 'jugando':        # salió por la malla
+        self._mover_jugadores(dt, mandos)
+        jugando = self._jugando()
+        if not jugando:             # el último salió por la malla
             return
         self.rutas.procesar(self.mapa.paso_guardias)
         for preso in self.presos:
             preso.actualizar(dt, self.momento, self.presos, self.rutas, self.azar)
-        self._vigilar(dt)
+        self._vigilar(dt, jugando)
 
     def _avanzar_reloj(self, dt: float):
         rutina = self.rutina
         antes = rutina.minuto
         ahora = antes + dt * MINUTOS_POR_SEGUNDO
         if ahora >= FIN_DIA:
-            self.amanecer(self.energia + reglas.ENERGIA_AMANECER)
+            self._amanecer()
             return
         rutina.minuto = ahora
         if antes < HORA_REQUISA <= ahora:
             self._requisar()
         if antes < INICIO_NOCHE <= ahora:
-            self.mapa.poner_puertas(False, self.jugador.x, self.jugador.y)
-            self.avisar(MENSAJES['cierre'], 'puerta')
+            self.mapa.poner_puertas(False, *self._cuerpos())
+            self._avisar_a_todos(MENSAJES['cierre'], 'puerta')
         if ahora >= rutina.fin:
-            self._cobrar_falta()
+            self._cobrar_faltas()
             rutina.poner(ahora)
             self._empezar_actividad()
-        self.reflectores = reflectores.posiciones(ahora)
+        self.carcel.reflectores = reflectores.posiciones(ahora)
 
     def _empezar_actividad(self):
-        self.ya_comio = False
-        self.tiempo_en_sitio = 0.0
         self.mapa.forzadas = []
-        self.mapa.poner_puertas(not self.es_noche, self.jugador.x, self.jugador.y)
+        self.mapa.poner_puertas(not self.es_noche, *self._cuerpos())
         for guardia in self.guardias:
             guardia.cambiar_momento()
         repartir(self.presos, self.momento, self.azar)
-        self.emitir('actividad', self.actividad)
-        self.sonar('campana')
+        for vista in self.presentes:
+            vista.ya_comio = False
+            vista.tiempo_en_sitio = 0.0
+            vista.emitir('actividad', self.actividad)
+            vista.sonar('campana')
         self.emitir('guardar', None)
 
-    def _cobrar_falta(self):
+    def _cobrar_faltas(self):
         castigo = FALTAS.get(self.actividad, 0)
-        if castigo and self.tiempo_en_sitio < reglas.SEGUNDOS_EN_SITIO:
-            self.vigilancia.sumar(castigo)
-            self.avisar(MENSAJES['falta'].format(self.actividad_nombre), 'alerta')
-
-    def _mover_jugador(self, dt: float, mx: float, my: float):
-        quiere_moverse = mx * mx + my * my >= reglas.ZONA_MUERTA ** 2
-        if self.accion_en_curso:
-            if not quiere_moverse or self._segundos_accion < reglas.MARGEN_CANCELAR:
-                self.jugador.moviendo = False
-                self._avanzar_accion(dt)
-                return
-            self.accion_en_curso = None
-        jugador = self.jugador
-        libre = self.tunel.libre if jugador.capa == TUNEL else self.mapa.libre
-        velocidad = reglas.VELOCIDAD if self.energia >= reglas.ENERGIA_CANSADO else reglas.VELOCIDAD_CANSADO
-        if jugador.caminar(libre, mx, my, velocidad * dt):
-            self.cansar(reglas.GASTO_CAMINAR * dt)
-        if self.mapa.hay_pendientes:
-            self.mapa.terminar_pendientes(jugador.x, jugador.y)
-        if jugador.capa == SUPERFICIE and self.zona == 'afuera':
-            self.liberar('malla')
-
-    def _vigilar(self, dt: float):
-        jugador = self.jugador
-        vigilancia = self.vigilancia
-        situacion = self.situacion
-        if vigilancia.mirar(jugador, self.mapa.tapa_vista, self.oscuridad >= 0.5) and self.accion_en_curso:
-            self._notar_acto()
-        if vigilancia.pasa_ronda():
-            self._rondar()
-        cambio = vigilancia.actualizar(dt, jugador, situacion, self.reflectores)
-        if cambio == 'empieza':
-            self.avisar(MENSAJES['persecucion'], 'alerta')
-        elif cambio == 'termina':
-            self.rutas.dejar_de_perseguir()
-            self.avisar(MENSAJES['perdido'])
-        vigilancia.mover_guardias(dt, jugador, situacion, self.momento, self.mapa, self.rutas, self.azar)
-        if vigilancia.lo_alcanzan(jugador):
-            self._atrapar()
+        if not castigo:
             return
-        if jugador.capa == SUPERFICIE and self.zona in self.zonas_permitidas:
-            self.tiempo_en_sitio += dt
+        for vista in self._jugando():
+            if vista.tiempo_en_sitio < reglas.SEGUNDOS_EN_SITIO:
+                vista.vigilancia.sumar(castigo)
+                vista.avisar(MENSAJES['falta'].format(self.actividad_nombre), 'alerta')
+
+    def _mover_jugadores(self, dt: float, mandos):
+        jugando = self._jugando()
+        for vista in jugando:
+            mx, my = _mando(mandos, vista.yo)
+            vista.mover(dt, mx, my)
+        if self.mapa.hay_pendientes:
+            self.mapa.terminar_pendientes(*self._cuerpos())
+        for vista in jugando:
+            if vista.jugador.capa == SUPERFICIE and vista.zona == 'afuera':
+                vista.liberar('malla')
+
+    def soltar_repetidas(self):
+        """Alguien terminó una acción: los que hacían lo mismo en el mismo sitio ya no tienen que seguir."""
+        if len(self.presentes) > 1:
+            for vista in self.presentes:
+                vista.soltar_repetida()
+
+    def _vigilar(self, dt: float, jugando: list):
+        oscuro = self.oscuridad >= 0.5
+        en_ronda = []
+        for vista in jugando:
+            vigilancia = vista.vigilancia
+            vigilancia.situacion = vista.situacion
+            if vigilancia.mirar(vista.jugador, self.mapa.tapa_vista, oscuro) and vista.accion_en_curso:
+                vista.notar_acto()
+            if vigilancia.pasa_ronda():
+                en_ronda.append(vista)
+        if en_ronda:
+            self._rondar(en_ronda, jugando)
+        for vista in jugando:
+            cambio = vista.vigilancia.actualizar(dt, vista.jugador, vista.vigilancia.situacion, self.reflectores)
+            if cambio == 'empieza':
+                vista.jugador.durmiendo = False
+                vista.avisar(MENSAJES['persecucion'], 'alerta')
+            elif cambio == 'termina':
+                self.rutas.dejar_de_perseguir(vista.yo)
+                vista.avisar(MENSAJES['perdido'])
+        mover_guardias(dt, self.guardias, jugando, self.momento, self.mapa, self.rutas, self.azar)
+        for vista in jugando:
+            jugador = vista.jugador
+            if vista.vigilancia.lo_alcanzan(jugador):
+                vista._atrapar()
+            elif jugador.capa == SUPERFICIE and vista.zona in self.zonas_permitidas:
+                vista.tiempo_en_sitio += dt
+
+    def _avisar_a_todos(self, texto: str, sonido: str = ''):
+        for vista in self.presentes:
+            vista.avisar(texto, sonido)
 
     # --- Revisiones ------------------------------------------------------------------------
 
     def _requisar(self):
-        """A las 10:00 revisan la celda."""
+        """A las 10:00 revisan la celda: del hueco responden todos; del muñeco, su dueño."""
         if self.tunel.a_la_vista:
-            self._descubrir_hueco()
-            self.vigilancia.sumar(reglas.SOSPECHA_REQUISA_HUECO)
-            self.avisar(MENSAJES['requisa_hueco'], 'alerta')
-        if self.cama_muneco:
-            self.cama_muneco = False
-            self.vigilancia.sumar(reglas.SOSPECHA_REQUISA_MUNECO)
-            self.avisar(MENSAJES['requisa_muneco'], 'alerta')
+            self.descubrir_hueco()
+            for vista in self._jugando():
+                vista.vigilancia.sumar(reglas.SOSPECHA_REQUISA_HUECO)
+                vista.avisar(MENSAJES['requisa_hueco'], 'alerta')
+        for vista in self.presentes:
+            if vista.cama_muneco:
+                vista.cama_muneco = False
+                if vista.estado == 'jugando':
+                    vista.vigilancia.sumar(reglas.SOSPECHA_REQUISA_MUNECO)
+                vista.avisar(MENSAJES['requisa_muneco'], 'alerta')
 
-    def _rondar(self):
-        """Un guardia pasó frente a la celda: siempre nota un hueco destapado y, de noche, si falta el preso."""
-        en_celda = self.jugador.capa == SUPERFICIE and self.zona == 'celda_propia'
+    def _rondar(self, revisados: list, jugando: list):
+        """Un guardia pasó frente a la celda: siempre nota un hueco destapado y, de noche, qué camas están vacías."""
         if self.tunel.a_la_vista:
-            self._descubrir_hueco()
-            self.avisar(MENSAJES['ronda_hueco'], 'alerta')
-            if self.es_noche:
-                self.vigilancia.alarmar(LUGAR_CELDA[0], LUGAR_CELDA[1])
-            else:
-                self.vigilancia.sumar(reglas.SOSPECHA_REQUISA_HUECO)
-        elif self.es_noche and not en_celda and not self.cama_muneco:
-            self.vigilancia.alarmar(LUGAR_CELDA[0], LUGAR_CELDA[1])
-            self.avisar(MENSAJES['ronda_vacia'], 'alerta')
+            self.descubrir_hueco()
+            for vista in jugando:
+                vista.avisar(MENSAJES['ronda_hueco'], 'alerta')
+                if vista.persecucion:
+                    continue
+                if self.es_noche:
+                    vista.vigilancia.alarmar(LUGAR_CELDA[0], LUGAR_CELDA[1])
+                else:
+                    vista.vigilancia.sumar(reglas.SOSPECHA_REQUISA_HUECO)
+        elif self.es_noche:
+            for vista in revisados:
+                en_celda = vista.jugador.capa == SUPERFICIE and vista.zona == 'celda_propia'
+                if not en_celda and not vista.cama_muneco:
+                    vista.vigilancia.alarmar(LUGAR_CELDA[0], LUGAR_CELDA[1])
+                    vista.avisar(MENSAJES['ronda_vacia'], 'alerta')
 
-    def _descubrir_hueco(self):
-        """Rellenan el túnel; si el jugador estaba dentro, lo sacan a su celda."""
+    def descubrir_hueco(self):
+        """Rellenan el túnel; a quien estaba dentro lo sacan a la celda."""
         self.tunel.rellenar()
-        if self.jugador.capa == TUNEL:
-            self.accion_en_curso = None
-            self.jugador.capa = SUPERFICIE
-            self.jugador.colocar(HUECO[0] + 0.5, HUECO[1] + 0.5)
+        for vista in self.presentes:
+            if vista.jugador.capa == TUNEL and vista.estado == 'jugando':
+                vista.sacar_del_tunel()
 
-    # --- Días y finales --------------------------------------------------------------------
+    # --- Noche y amanecer ------------------------------------------------------------------
 
-    def dormir(self):
-        """Salta la noche en la cama propia: la sospecha baja como si hubiera esperado despierto."""
+    def al_acostarse(self, vista):
+        """Si ya nadie falta, salta la noche; si no, avisa a quién se espera."""
+        if self._saltar_noche():
+            return
+        vista.avisar(MENSAJES['acostado'].format(', '.join(self.esperando)))
+        self._contar_a_otros(vista, MENSAJES['otro_acostado'])
+
+    def _saltar_noche(self) -> bool:
+        """Con todos acostados, la sospecha baja como si hubieran esperado despiertos."""
+        jugando = self._jugando()
+        if not jugando or self.esperando:
+            return False
         segundos = (FIN_DIA - self.minuto) / MINUTOS_POR_SEGUNDO
-        self.vigilancia.sumar(-reglas.BAJADA_OK * segundos)
+        for vista in jugando:
+            vista.vigilancia.sumar(-reglas.BAJADA_OK * segundos)
         for preso in self.presos:
             preso.ir_a_celda()
-        self.amanecer(100.0)
+        self._amanecer()
+        return True
 
-    def amanecer(self, energia: float):
+    def _amanecer(self):
         self.dia += 1
-        self.energia = max(0.0, min(100.0, energia))
-        self.piezas_hoy = 0
+        self._sin_nadie = 0.0
+        for vista in self.presentes:
+            if vista.estado != 'libre':
+                vista.despertar()
         if self.mapa.cortes:
-            self.mapa.reparar_malla(self.jugador.x, self.jugador.y)
-            self.vigilancia.sumar(reglas.SOSPECHA_CORTES)
-            self.avisar(MENSAJES['corte_visto'], 'alerta')
+            self.mapa.reparar_malla(*self._cuerpos())
+            for vista in self._jugando():
+                vista.vigilancia.sumar(reglas.SOSPECHA_CORTES)
+                vista.avisar(MENSAJES['corte_visto'], 'alerta')
         self.mapa.renovar_contenedores()
         self.botin.renovar()
-        self.reflectores = []
+        self.carcel.reflectores = []
         self.rutina.poner(float(INICIO_DIA))
-        self.emitir('dia', self.dia)
-        self.avisar(MENSAJES['amanecer'].format(self.dia))
+        for vista in self.presentes:
+            vista.emitir('dia', self.dia)
+            vista.avisar(MENSAJES['amanecer'].format(self.dia))
         self._empezar_actividad()
 
-    def continuar(self):
-        """Sale del calabozo: amanece el día siguiente en su celda."""
-        if self.estado != 'calabozo':
+    def adelantar_amanecer(self):
+        """Nadie está en juego: amanece de una vez y los del calabozo vuelven a su celda."""
+        if self._jugando() or self.terminada:
             return
-        self.estado = 'jugando'
-        self.resumen = None
-        self.jugador.colocar(INICIO[0] + 0.5, INICIO[1] + 0.5)
         for guardia in self.guardias:
             guardia.reiniciar()
         for preso in self.presos:
             preso.ir_a_celda()
-        self.amanecer(reglas.ENERGIA_CALABOZO)
+        self._amanecer()
 
-    def _atrapar(self):
-        self.veces_atrapado += 1
-        self.accion_en_curso = None
-        perdidos = self.bolso.decomisar()
-        if self.tunel.abierto and not self.tunel.tapado:
-            self.tunel.rellenar()
-        self.vigilancia.terminar(0)
-        self.vigilancia.visto = False
-        self.rutas.dejar_de_perseguir()
-        self.jugador.capa = SUPERFICIE
-        self.jugador.colocar(CALABOZO[0] + 0.5, CALABOZO[1] + 0.5)
-        self.reflectores = []
-        self.resumen = {'motivo': 'atrapado', 'perdidos': perdidos}
-        self._terminar('calabozo', 'atrapado')
-
-    def liberar(self, ruta: str):
-        puntaje = (reglas.PUNTAJE_BASE - reglas.PUNTAJE_POR_DIA * (self.dia - 1)
-                   - reglas.PUNTAJE_POR_CALABOZO * self.veces_atrapado)
-        self.accion_en_curso = None
-        self.resumen = {
-            'ruta': ruta, 'dias': self.dia, 'atrapado': self.veces_atrapado,
-            'puntaje': max(reglas.PUNTAJE_MINIMO, puntaje),
-        }
-        self._terminar('libre', 'victoria')
-
-    def _terminar(self, estado: str, sonido: str):
-        self.estado = estado
-        self.sonar(sonido)
-        self.emitir('fin', estado)
-        self.emitir('guardar', None)
-
-    def cansar(self, cuanto: float):
-        """Resta energía (o la suma si es negativo), siempre entre 0 y 100."""
-        self.energia = max(0.0, min(100.0, self.energia - cuanto))
-
-    # --- Acciones --------------------------------------------------------------------------
-
-    def acciones(self) -> list:
-        return acciones.listar(self) if self.estado == 'jugando' else []
-
-    def iniciar_accion(self, id_accion) -> bool:
-        elegida = None
-        for accion in self.acciones():
-            if accion['id'] == id_accion:
-                elegida = accion
-        if elegida is None or (self.accion_en_curso and self.accion_en_curso['id'] == id_accion):
-            return False
-        if elegida['bloqueo']:
-            return self.rechazar(elegida['bloqueo'])
-        self.accion_en_curso = {
-            'id': id_accion, 'texto': ACCIONES[id_accion][1], 'progreso': 0.0,
-            'x': elegida['x'], 'y': elegida['y'], 'ilegal': elegida['ilegal'],
-        }
-        self._segundos_accion = 0.0
-        self._acto_notado = False
-        self.jugador.moviendo = False
-        if id_accion in SONIDO_AL_HACER:
-            self.sonar(SONIDO_AL_HACER[id_accion])
-        if id_accion not in reglas.DURACION:
-            if self.visto:
-                self._notar_acto()
-            self._completar_accion()
-        return True
-
-    def _avanzar_accion(self, dt: float):
-        accion = self.accion_en_curso
-        antes = self._segundos_accion
-        self._segundos_accion = antes + dt
-        accion['progreso'] = min(1.0, self._segundos_accion / reglas.DURACION[accion['id']])
-        if accion['progreso'] >= 1:
-            self._completar_accion()
-        elif (accion['id'] in SONIDO_AL_HACER
-              and int(antes / SEGUNDOS_ENTRE_SONIDOS) != int(self._segundos_accion / SEGUNDOS_ENTRE_SONIDOS)):
-            self.sonar(SONIDO_AL_HACER[accion['id']])
-
-    def _completar_accion(self):
-        accion = self.accion_en_curso
-        self.accion_en_curso = None
-        acciones.completar(self, accion['id'], accion['x'], accion['y'])
-
-    def _notar_acto(self):
-        """Un guardia lo está viendo hacer esto."""
-        accion = self.accion_en_curso
-        if self._acto_notado or not accion['ilegal'] or self.persecucion:
+    def _esperar_amanecer(self, dt: float):
+        """En grupo amanece solo tras un respiro; quien juega solo sale cuando quiera, con continuar()."""
+        if len(self.presentes) == 1 or self.terminada:
             return
-        self._acto_notado = True
-        if accion['id'] in reglas.ACTOS_ILEGALES:
-            self.vigilancia.alarmar()
-        else:
-            self.vigilancia.sumar(reglas.SOSPECHA_ESCULCAR)
+        self._sin_nadie += dt
+        if self._sin_nadie >= reglas.PAUSA_SIN_NADIE:
+            self.adelantar_amanecer()
 
-    # --- Bolso, escondite, fabricación y tienda --------------------------------------------
-
-    def recetas(self) -> list:
-        return fabricacion.listar_recetas(self.bolso)
-
-    def fabricar(self, id_objeto) -> bool:
-        if self.estado != 'jugando' or fabricacion.buscar_receta(id_objeto) is None:
-            return False
-        if not fabricacion.fabricar(self.bolso, id_objeto):
-            return self.rechazar(MENSAJES['faltan'])
-        self.avisar(MENSAJES['fabricaste'].format(OBJETOS[id_objeto]['nombre']), 'fabricar')
-        self.emitir('guardar', None)
-        return True
-
-    def usar(self, i) -> bool:
-        if self.estado != 'jugando' or not self.bolso.valida(i):
-            return False
-        objeto = OBJETOS[self.bolso.casillas[i][0]]
-        if not objeto['energia']:
-            return self.rechazar(MENSAJES['no_se_usa'].format(objeto['nombre']))
-        if self.energia >= 100:
-            return self.rechazar(MENSAJES['sin_hambre'])
-        self.bolso.tomar(i)
-        self.cansar(-objeto['energia'])
-        self.avisar(MENSAJES['repuesto'], 'comer')
-        return True
-
-    def botar(self, i) -> bool:
-        if self.estado != 'jugando' or not self.bolso.valida(i):
-            return False
-        id_objeto = self.bolso.tomar(i)[0]
-        self.avisar(MENSAJES['botaste'].format(OBJETOS[id_objeto]['nombre']))
-        return True
-
-    def guardar(self, i) -> bool:
-        return self._pasar(self.bolso, self.escondite, i, 'escondite_lleno')
-
-    def sacar(self, i) -> bool:
-        return self._pasar(self.escondite, self.bolso, i, 'bolso_lleno')
-
-    def _pasar(self, desde, hacia, i, si_lleno: str) -> bool:
-        if not desde.valida(i) or not self._cerca_de(ESCONDITE[0], ESCONDITE[1], reglas.ALCANCE_ESCONDITE):
-            return False
-        if hacia.lleno:
-            return self.rechazar(MENSAJES[si_lleno])
-        hacia.recibir(desde.tomar(i))
-        self.sonar('recoger')
-        self.emitir('guardar', None)
-        return True
-
-    def _cerca_de(self, x: int, y: int, alcance: float) -> bool:
-        """En la superficie, jugando y a no más de `alcance` casillas del centro de (x, y)."""
-        jugador = self.jugador
-        if self.estado != 'jugando' or jugador.capa != SUPERFICIE:
-            return False
-        dx = jugador.x - x - 0.5
-        dy = jugador.y - y - 0.5
-        return dx * dx + dy * dy <= alcance * alcance
-
-    def tienda(self) -> list:
-        return [{'id': i, 'precio': OBJETOS[i]['precio'], 'alcanza': self.pesos >= OBJETOS[i]['precio']}
-                for i in self.botin.tienda]
-
-    def comprar(self, i) -> bool:
-        articulos = self.botin.tienda
-        if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(articulos):
-            return False
-        if self.actividad not in reglas.ACTIVIDADES_TIENDA:
-            return False
-        if not self._cerca_de(TENDERA['x'], TENDERA['y'], reglas.ALCANCE_TIENDA):
-            return False
-        id_objeto = articulos[i]
-        if self.pesos < OBJETOS[id_objeto]['precio']:
-            return self.rechazar(MENSAJES['sin_pesos'])
-        if not self.bolso.agregar(id_objeto):
-            return self.rechazar(MENSAJES['bolso_lleno'])
-        self.pesos -= OBJETOS[id_objeto]['precio']
-        self.avisar(MENSAJES['compraste'].format(OBJETOS[id_objeto]['nombre']), 'moneda')
-        self.emitir('guardar', None)
-        return True
-
-    # --- Guía ------------------------------------------------------------------------------
-
-    def objetivo(self):
-        return guia.objetivo(self)
-
-    def plan(self) -> list:
-        return guia.plan(self)
+    def al_salir_del_juego(self, vista, texto: str):
+        """Atraparon a alguien o se fugó; el resto sigue."""
+        if self._jugando():
+            vista.vigilancia.dejar_de_mirar()
+            self.rutas.dejar_de_perseguir(vista.yo)
+        elif vista.estado == 'calabozo':
+            self.carcel.reflectores = []
+        self._contar_a_otros(vista, texto)
 
 
-def _acotar(valor, minimo: float, maximo: float) -> float:
-    """Número entre los límites; lo que no sea un número cuenta como cero."""
-    try:
-        valor = float(valor)
-    except (TypeError, ValueError):
-        return 0.0
-    if valor != valor:
-        return 0.0
-    return max(minimo, min(maximo, valor))
+# --- Datos que llegan de afuera ------------------------------------------------------------
+
+def _por_puesto(vista) -> int:
+    return vista.yo
+
+
+def _mando(mandos, i: int) -> tuple:
+    """El joystick del jugador `i`, dentro de sus límites."""
+    if i >= len(mandos) or not isinstance(mandos[i], (list, tuple)) or len(mandos[i]) != 2:
+        return QUIETO
+    return acotar(mandos[i][0], -1.0, 1.0), acotar(mandos[i][1], -1.0, 1.0)
+
+
+def _continuar(vista) -> bool:
+    antes = vista.estado
+    vista.continuar()
+    return vista.estado != antes
+
+
+def _lista_de(vista, nombre: str) -> list:
+    """Ids de la lista a la que se refiere el número de un pedido."""
+    if nombre == 'comprar':
+        return vista.botin.tienda
+    inventario = vista.escondite if nombre == 'sacar' else vista.bolso
+    return [casilla[0] for casilla in inventario.casillas]
+
+
+def _ubicar(ids: list, i: int, esperado) -> int:
+    """Dónde está ahora lo que el invitado vio en la casilla `i`: otro pudo sacar algo antes y correr la lista."""
+    if 0 <= i < len(ids) and ids[i] == esperado:
+        return i
+    if isinstance(esperado, str) and esperado in OBJETOS and esperado in ids:
+        return ids.index(esperado)
+    return -1

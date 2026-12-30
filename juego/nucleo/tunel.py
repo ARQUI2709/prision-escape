@@ -43,6 +43,14 @@ class Tunel:
             self.cavadas.append((x, y))
             self.libre[y * ANCHO + x] = 1
 
+    def poner(self, golpes: int, tapado: bool, cavadas: list):
+        """Lo deja exactamente así."""
+        self.rellenar()
+        for x, y in cavadas:
+            self.cavar(x, y)
+        self.golpes = golpes
+        self.tapado = tapado
+
     def rellenar(self):
         self.golpes = 0
         self.tapado = False
