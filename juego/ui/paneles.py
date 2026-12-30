@@ -1,10 +1,11 @@
-"""Paneles que pausan el juego: cuál está abierto y qué hace cada uno de sus botones."""
+"""Paneles: cuál está abierto y qué hace cada uno de sus botones. Pausan el juego, salvo en grupo."""
 from juego.ui import vistas
 from juego.ui.navegador import por_id
 from juego.ui.plano import dibujar_plano
 
 ESPERA = 260        # ms sin aceptar toques al abrir: el toque que abrió no debe caer en un botón
-OBLIGATORIOS = ('titulo', 'calabozo', 'victoria', 'dialogo')    # no se cierran con Esc ni tocando fuera
+OBLIGATORIOS = ('titulo', 'calabozo', 'victoria', 'dialogo', 'sala', 'fin_grupo')    # no se cierran con Esc ni tocando fuera
+EN_GRUPO = ('sala', 'novedad', 'fin_grupo')     # los arma en_linea.py
 
 
 class Paneles:
@@ -12,6 +13,7 @@ class Paneles:
         self.app = app
         self.nodo = por_id('panel')
         self.abierto = ''
+        self.pintado = ''           # el HTML que está puesto
         self.desde = 0.0
         self.volver_a = ''          # panel al que regresa la ayuda
         self.elegida = -1           # casilla del bolso que se está mirando
@@ -54,11 +56,15 @@ class Paneles:
             self.abrir('dialogo')
 
     def _pintar(self):
-        self.nodo.innerHTML = self._html()
+        self.pintado = self._html()
+        self.nodo.innerHTML = self.pintado
         if self.abierto == 'plan':
-            dibujar_plano(por_id('plano'), self.app.mundo.hoja, self.app.partida)
+            dibujar_plano(por_id('plano'), self.app.partida)
 
-    def _repintar(self):
+    def esta_al_dia(self) -> bool:
+        return self._html() == self.pintado
+
+    def repintar(self):
         """Actualiza el contenido sin perder el desplazamiento."""
         cuerpo = self.nodo.querySelector('.cuerpo')
         arriba = cuerpo.scrollTop if cuerpo else 0
@@ -72,6 +78,8 @@ class Paneles:
         app = self.app
         p = app.partida
         nombre = self.abierto
+        if nombre in EN_GRUPO or nombre == 'pausa' and app.en_grupo:
+            return app.linea.html(nombre)
         if nombre == 'titulo':
             return vistas.titulo(app.guardada, app.danada, app.record, app.ajustes.sonido,
                                  app.ofrecer_instalar, self.confirmando)
@@ -113,7 +121,7 @@ class Paneles:
     def _al_elegir(self, dato):
         self.elegida = -1 if self.elegida == int(dato) else int(dato)
         self.botando = False
-        self._repintar()
+        self.repintar()
 
     def _al_usar(self, dato):
         self.app.partida.usar(int(dato))
@@ -149,11 +157,11 @@ class Paneles:
         abierto = self.abierto
         self.app.atender_eventos()
         if self.abierto == abierto:
-            self._repintar()
+            self.repintar()
 
     def _al_sonido(self, _dato):
         self.app.cambiar_sonido()
-        self._repintar()
+        self.repintar()
 
     def _al_ayuda(self, _dato):
         self.volver_a = self.abierto
@@ -161,7 +169,7 @@ class Paneles:
 
     def _al_ocultar_instalar(self, _dato):
         self.app.ocultar_instalar()
-        self._repintar()
+        self.repintar()
 
     def _al_titulo(self, _dato):
         self.confirmando = False
@@ -173,7 +181,7 @@ class Paneles:
     def _al_nueva(self, _dato):
         if self.app.guardada:
             self.confirmando = True
-            self._repintar()
+            self.repintar()
         else:
             self.app.empezar_partida()
 
@@ -183,3 +191,7 @@ class Paneles:
 
     def _al_amanecer(self, _dato):
         self.app.amanecer()
+
+    def _al_sala(self, dato):
+        self.app.sonido.tocar('boton')
+        self.app.usar_sala(dato)

@@ -13,8 +13,9 @@ SUELTOS = ('index.html', 'manifest.webmanifest')
 CARPETAS = {
     'pwa': ('.js', '.css'),
     'motor': ('.js', '.wasm'),
+    'escena': ('.js',),
     'juego': ('.py',),
-    'recursos': ('.png', '.woff2'),
+    'recursos': ('.png', '.webp', '.woff2', '.bin'),
 }
 
 

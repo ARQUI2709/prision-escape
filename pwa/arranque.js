@@ -112,6 +112,7 @@ async function arrancar() {
   try {
     avance(0.05);
     const lista = await (await fetch(new URL('archivos.json', raiz), { cache: 'no-cache' })).json();
+    globalThis.VERSION_JUEGO = lista.version;       // la que está corriendo: en grupo todos deben tener la misma
     const modelos = pedir('recursos/modelos.bin', lista.version).then(leerModelos);
     modelos.catch(() => {});        // si falla, se avisa más abajo, donde se espera
     const mp = await loadMicroPython({

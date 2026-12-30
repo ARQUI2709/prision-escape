@@ -65,6 +65,8 @@ class Mundo:
         self.margenes = (0, 0, 0, 0)    # arriba, derecha, abajo, izquierda: lo que tapa el HUD, en píxeles CSS
         self.actores = []               # nombres de modelo de los jugadores que ya están en escena
         self.sin_vaiven = False
+        self.espectador = False         # en grupo: el jugador no está en juego y mira a los demás
+        self.seguido = None             # a quien sigue la cámara
 
     def usar_partida(self, partida):
         self.partida = partida
@@ -97,25 +99,33 @@ class Mundo:
         self.cuadros += 1
         if self.cuadros % CUADROS_ENTRE_REVISIONES == 0:
             self.fondo.sincronizar()
-        en_tunel = p.jugador.capa == 1
+        self.seguido = seguido = self._a_quien_seguir(p)
+        en_tunel = seguido.capa == 1
         if self.sin_vaiven:
             t = 0.0                     # flecha, marcas y resaltado quedan quietos
-        self.escena.seguir(p.jugador.x, p.jugador.y, dt)
-        self._poner_luces(p, en_tunel)
+        self.escena.seguir(seguido.x, seguido.y, dt)
+        self._poner_luces(p, seguido, en_tunel)
         self._mover_jugadores(p)
         self._mover_presos(p, en_tunel)
         self._mover_guardias(p, en_tunel, t)
         self._poner_ayudas(p, t)
         self.escena.dibujar(dt, ms)
 
-    def _poner_luces(self, p, en_tunel: bool):
+    def _a_quien_seguir(self, p):
+        if self.espectador:
+            for otro in p.companeros:
+                if otro.estado == 'jugando':
+                    return otro
+        return p.jugador
+
+    def _poner_luces(self, p, seguido, en_tunel: bool):
         escena, noche = self.escena, p.oscuridad ** 1.4
         escena.luz(noche, tinte_del_dia(p.minuto), en_tunel)
         if en_tunel:
-            escena.foco(0, p.jugador.x, p.jugador.y, 4.6, 0.95, DE_TUNEL)
+            escena.foco(0, seguido.x, seguido.y, 4.6, 0.95, DE_TUNEL)
             return
         if noche > 0.02:
-            escena.foco(0, p.jugador.x, p.jugador.y, 3.2, 0.42 * noche, CALIDA)
+            escena.foco(0, seguido.x, seguido.y, 3.2, 0.42 * noche, CALIDA)
             for n, guardia in enumerate(p.guardias):
                 escena.foco(1 + n, guardia.x, guardia.y, 2.2, 0.55 * noche, DE_LINTERNA)
         for n in range(len(LUZ_REFLECTOR)):
@@ -127,20 +137,21 @@ class Mundo:
     # --- Personajes ---
 
     def _mover_jugadores(self, p):
-        capa = p.jugador.capa
-        yo = getattr(p, 'yo', 0)
+        capa = self.seguido.capa
+        yo = p.yo
         self._asegurar_jugador(yo, 'jugador')
         accion = p.accion_en_curso
-        durmiendo = getattr(p, 'durmiendo', False) or (accion is not None and accion['id'] == 'dormir')
+        durmiendo = p.durmiendo or (accion is not None and accion['id'] == 'dormir')
         gesto = GESTOS_ESTADO.get(p.estado) or (accion and GESTOS_ACCION.get(accion['id'])) or 'caminar'
         mira = None
         if accion and not durmiendo:
             dx, dy = accion['x'] + 0.5 - p.jugador.x, accion['y'] + 0.5 - p.jugador.y
             if abs(dx) + abs(dy) > 0.2:
                 mira = atan2(dy, dx)
+        self.escena.ocultar(yo, p.jugador.capa != capa or self.espectador and p.estado == 'libre')
         self._mover_jugador(p, yo, p.jugador, gesto, durmiendo, mira)
         self.escena.empunar(yo, EN_LA_MANO.get(accion['id'], '') if accion else '')
-        for otro in getattr(p, 'companeros', ()):
+        for otro in p.companeros:
             self._asegurar_jugador(otro.i, 'jugador')
             visible = otro.capa == capa and otro.estado != 'libre'
             self.escena.ocultar(otro.i, not visible)
@@ -148,7 +159,7 @@ class Mundo:
                 gesto = GESTOS_ESTADO.get(otro.estado) or GESTOS_ACCION.get(otro.accion) or 'caminar'
                 self._mover_jugador(p, otro.i, otro, gesto, otro.durmiendo, None)
                 self.escena.empunar(otro.i, EN_LA_MANO.get(otro.accion, ''))
-        if len(getattr(p, 'companeros', ())) + 1 < 4 - self.actores.count(None):
+        if len(p.companeros) + 1 < 4 - self.actores.count(None):
             self._sacar_ausentes(p, yo)
 
     def _asegurar_jugador(self, i: int, resalta: str):
@@ -174,7 +185,7 @@ class Mundo:
         self.escena.mover(i, x, y, persona.dir, persona.paso, persona.moviendo, gesto, mira)
 
     def _cama_de(self, p, i: int) -> tuple:
-        for cama in getattr(p, 'camas', None) or ():
+        for cama in p.camas:
             if cama['jugador'] == i:
                 return (cama['x'], cama['y'], cama['nivel'])
         return (CAMA[0], CAMA[1], 0)
@@ -224,9 +235,9 @@ class Mundo:
         escena.destacar(destacado[0] if destacado else 0, destacado[1] if destacado else 0, destacado is not None, t)
         accion = p.accion_en_curso
         escena.avance(jugador.x, jugador.y, min(1.0, accion['progreso']) if accion else -1)
-        con_sueno = p.cama_muneco or getattr(p, 'durmiendo', False) or (accion and accion['id'] == 'dormir')
-        cama = self._cama_de(p, getattr(p, 'yo', 0))
-        escena.marca('sueno', 'marca_zzz' if con_sueno and jugador.capa == 0 else '', cama[0] + 0.7, cama[1] + 0.2,
+        con_sueno = p.cama_muneco or p.durmiendo or (accion and accion['id'] == 'dormir')
+        cama = self._cama_de(p, p.yo)
+        escena.marca('sueno', 'marca_zzz' if con_sueno and self.seguido.capa == 0 else '', cama[0] + 0.7, cama[1] + 0.2,
                      1.05 + cama[2] * ALTO_NIVEL + abs((t * 0.6) % 2 - 1) * 0.12)
         meta = self.objetivo
         if not meta or p.estado != 'jugando':
