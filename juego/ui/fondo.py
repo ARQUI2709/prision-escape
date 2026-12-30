@@ -30,6 +30,7 @@ LAMPARAS = (
     (8.5, 13, 3.8), (18.5, 13, 3.8), (27.5, 13, 4.0), (36, 13, 3.6), (27.5, 17.5, 2.8), (35, 17.5, 3.0),
     (9, 21, 3.4), (18, 21, 3.4), (27.5, 21.5, 3.4), (36, 21, 3.4), (29.5, 9.8, 3.6), (12, 24.5, 3.4),
     (35, 24.5, 3.4), (27, 28.5, 2.6),
+    (45.0, 13.5, 3.4),      # faroles del portón
     (3.8, 3.8, 3.4), (42.2, 3.8, 3.4), (3.8, 40.2, 3.4), (42.2, 40.2, 3.4), (22.5, 3.8, 3),
 )
 VECINOS = ((0, -1, 1), (1, 0, 2), (0, 1, 4), (-1, 0, 8))        # dx, dy y su número en las variantes de muro y malla
@@ -127,7 +128,7 @@ class Fondo:
     def _estado_camas(self) -> list:
         """[x, y, niveles, muñeco abajo, muñeco arriba] de cada mueble de la celda propia."""
         muebles = []
-        for cama in getattr(self.partida, 'camas', None) or [{'x': CAMA[0], 'y': CAMA[1], 'nivel': 0, 'muneco': self.partida.cama_muneco}]:
+        for cama in self.partida.camas:
             mueble = None
             for otro in muebles:
                 if otro[0] == cama['x'] and otro[1] == cama['y']:
