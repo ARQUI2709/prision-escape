@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## 0.3.3 — sin publicar
+- Corregida la prueba de la partida en grupo, que a veces tocaba un botón antes de que el panel aceptara toques. El juego no cambia.
+
 ## 0.3.2 — sin publicar
 - Se quitan los muros de un cuadro de 4 × 4 casillas, de la del jugador hacia abajo en la pantalla.
 - Las puertas ya no desaparecen al cruzarlas.

@@ -221,6 +221,7 @@ p.vista(3).jugador.colocar(24.5, 42.5)`);
   revisar('el anfitrión se va y los demás se enteran', await hasta(beto, "app.linea.sala.estado == 'caida' and app.partida is None and app.paneles.abierto == 'sala'"));
   await capturar([beto], 'caida');
   revisar('la partida del grupo queda guardada aparte', await ana.evaluate(() => !!localStorage.getItem('fuga-patio-4-grupo') && !localStorage.getItem('fuga-patio-4')));
+  await dormir(300);         // el panel del título, como todos, no acepta toques recién abierto (ESPERA en paneles.py)
   await tocar(ana, 'sala:abrir');
   await dormir(300);
   await tocar(ana, 'sala:crear');
