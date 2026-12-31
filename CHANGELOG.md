@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.3.1 — sin publicar
+- Los muros ya no suben y bajan al caminar: solo se quitan los que tapan al jugador, con un desvanecido corto, y vuelven cuando se aleja. Al cruzar una puerta abierta ya no salen franjas.
+- En el iPhone instalado, corregidas la franja azul de abajo y el HUD que quedaba bajo el difuminado de arriba; el arreglo de la 2.0.1 no bastaba.
+
 ## 0.3.0 — sin publicar
 La numeración pasa a 0.x porque el juego todavía no se ha publicado. Las versiones 1.0.0 a 2.2.0 de abajo son anteriores a esta y conservan su número.
 

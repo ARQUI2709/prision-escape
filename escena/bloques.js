@@ -6,13 +6,14 @@ import { ponerTonos } from './modelos.js';
 const LADO = 8;         // casillas por bloque
 
 export class Bloques {
-  constructor(grupo, modelos, material, materialSombra) {
+  constructor(grupo, modelos, material, materialSombra, materialFantasma) {
     this.grupo = grupo;
     this.modelos = modelos;
     this.material = material;
     this.materialSombra = materialSombra;
+    this.materialFantasma = materialFantasma;
     this.piezas = new Map();        // clave → {bloque, datos}
-    this.bloques = new Map();       // id → {piezas: Map, malla, sucio}
+    this.bloques = new Map();       // id → {piezas: Map, malla, fantasma, sucio}
     this.faltantes = new Set();
   }
 
@@ -38,7 +39,7 @@ export class Bloques {
     }
     const id = `${Math.floor(x / LADO)},${Math.floor(z / LADO)}`;
     let bloque = this.bloques.get(id);
-    if (!bloque) this.bloques.set(id, bloque = { piezas: new Map(), malla: null, sucio: true });
+    if (!bloque) this.bloques.set(id, bloque = { piezas: new Map(), malla: null, fantasma: null, sucio: true });
     bloque.piezas.set(clave, { modelo, x, z, giro, hunde, cx, cz });
     bloque.sucio = true;
     this.piezas.set(clave, { bloque });
@@ -58,6 +59,15 @@ export class Bloques {
     this.grupo.remove(bloque.malla);
     bloque.malla.geometry.dispose();
     bloque.malla = null;
+    if (!bloque.fantasma) return;
+    this.grupo.remove(bloque.fantasma);
+    bloque.fantasma.geometry.dispose();
+    bloque.fantasma = null;
+  }
+
+  /** Mientras algún muro se desvanece o reaparece hay que dibujarlo también transparente. */
+  mostrarFantasmas(si) {
+    for (const { fantasma } of this.bloques.values()) if (fantasma) fantasma.visible = si;
   }
 
   _fundir(bloque) {
@@ -73,12 +83,14 @@ export class Bloques {
     }
     const pos = new Float32Array(nv * 3), hunde = new Float32Array(nv * 3);
     const nor = new Int8Array(nv * 4), col = new Uint8Array(nv * 4), ind = new Uint32Array(ni);
+    const queBajan = [];
     let v = 0, k = 0;
     const abajo = new Vector3(Infinity, Infinity, Infinity), arriba = new Vector3(-Infinity, -Infinity, -Infinity), punto = new Vector3();
     for (const p of bloque.piezas.values()) {
       const { v: [v0, n], i: [i0, m] } = modelos.datos(p.modelo);
       const t = p.giro * Math.PI / 180, s = Math.sin(t), c = Math.cos(t), e = modelos.escala;
       for (let j = 0; j < m; j++) ind[k++] = v + modelos.ind[i0 + j];
+      if (p.hunde) for (let j = k - m; j < k; j++) queBajan.push(ind[j]);
       col.set(modelos.col.subarray(v0 * 4, (v0 + n) * 4), v * 4);
       for (let j = 0; j < n; j++, v++) {
         const a = (v0 + j) * 4;
@@ -110,5 +122,14 @@ export class Bloques {
     malla.matrixAutoUpdate = false;
     bloque.malla = malla;
     this.grupo.add(malla);
+    if (!queBajan.length) return;
+    const soloBajan = new BufferGeometry();
+    for (const nombre of Object.keys(g.attributes)) soloBajan.setAttribute(nombre, g.attributes[nombre]);
+    soloBajan.setIndex(new BufferAttribute(Uint32Array.from(queBajan), 1));
+    soloBajan.boundingSphere = g.boundingSphere;
+    bloque.fantasma = new Mesh(soloBajan, this.materialFantasma);
+    bloque.fantasma.receiveShadow = true;
+    bloque.fantasma.matrixAutoUpdate = bloque.fantasma.visible = false;
+    this.grupo.add(bloque.fantasma);
   }
 }

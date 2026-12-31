@@ -1,6 +1,6 @@
 // Luz y material de todo lo que se ve en 3D. Lo comparten el juego y el visor de modelos, para que se vean igual.
 import {
-  BackSide, CanvasTexture, Color, DirectionalLight, DoubleSide, HemisphereLight, LinearFilter, MeshDepthMaterial, MeshLambertMaterial,
+  BackSide, CanvasTexture, Color, DataTexture, DirectionalLight, DoubleSide, HemisphereLight, LinearFilter, MeshDepthMaterial, MeshLambertMaterial,
   NoColorSpace, RGBADepthPacking, Vector2, Vector3, Vector4,
 } from '../motor/three.min.js';
 import { MARCO } from './rostro.js';
@@ -39,22 +39,23 @@ export function crearUniformes() {
     uMapaMedidas: { value: new Vector4(0, 0, 1, 1) },       // origen x, z y tamaño en casillas
     uFocos: { value: Array.from({ length: FOCOS }, () => new Vector4()) },      // x, z, radio, fuerza
     uFocoColor: { value: Array.from({ length: FOCOS }, () => new Color('#ffdca0')) },
-    uJugador: { value: new Vector3(0, 0, 0) },              // x, z, 1 = los muros de adelante bajan
+    uMuros: { value: new DataTexture(new Uint8Array(4), 1, 1) },            // rojo: cuánto se quitó lo de esa casilla (ver muros.js)
     uPantalla: { value: new Vector2(1, 1) },
   };
 }
 
+// Lo de una casilla está alto o bajo. Mientras cambia, el material principal ya lo dibuja bajo y otro aparte (`fantasma`)
+// pone encima la versión alta, cada vez más transparente.
 const HUNDIR = /* glsl */`
-  attribute vec3 hunde;             // centro de la casilla (x, z) y cuánto baja
-  uniform vec3 uJugador;
-  // Las franjas de paso son angostas: así cada casilla está arriba o abajo, con el corte limpio.
-  float hundido(vec2 centro) {
-    vec2 d = centro - uJugador.xy;
-    float frente = (d.x + d.y) * 0.7071, lado = abs(d.x - d.y) * 0.7071;
-    return uJugador.z * smoothstep(0.05, 0.40, frente) * (1.0 - smoothstep(5.6, 6.0, frente))
-      * (1.0 - smoothstep(4.6, 5.0, lado));
-  }`;
-const APLICAR_HUNDIR = 'transformed.y -= hunde.z * hundido(hunde.xy);';
+  attribute vec3 hunde;             // casilla que manda (x, z) y cuánto baja
+  uniform sampler2D uMuros;
+  float quitado() { return hunde.z > 0.0 ? texelFetch(uMuros, ivec2(floor(hunde.xy)), 0).r : 0.0; }`;
+const VERTICE_FIJO = 'if (quitado() > 0.002) transformed.y -= hunde.z;';
+const VERTICE_FANTASMA = /* glsl */`
+  float quita = quitado();
+  vQueda = 1.0 - quita;
+  if (quita < 0.002 || quita > 0.998) transformed = vec3(0.0, -50.0, 0.0);     // solo dibuja lo que está cambiando`;
+const VERTICE_SOMBRA = 'if (quitado() > 0.5) transformed.y -= hunde.z;';
 
 const VERTICE = /* glsl */`
   varying vec3 vMundo;
@@ -147,28 +148,30 @@ function ponerRostro(shader, { piel, pintura }) {
 
 /**
  * Material con color por vértice o, con `texturas` ({ color, normal, orm }), con imágenes.
- * `hunde`: baja lo que tapa al jugador. `realce`: borde claro que separa a los personajes.
+ * `hunde`: quita lo que tapa al jugador; con `fantasma`, dibuja lo que se está desvaneciendo. `realce`: borde claro que separa a los personajes.
  * `rostro` ({ piel, pintura }), solo con texturas: color de la piel e imagen de `pintarCara`.
  */
-export function crearMaterial(uniformes, { hunde = false, realce = 0.12, texturas = null, rostro = null } = {}) {
+export function crearMaterial(uniformes, { hunde = false, fantasma = false, realce = 0.12, texturas = null, rostro = null } = {}) {
   const material = texturas ? materialConTexturas(texturas) : new MeshLambertMaterial({ vertexColors: true });
+  material.transparent = fantasma;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniformes, {
       uHaciaCamara: { value: HACIA_CAMARA }, uHaciaSol: { value: HACIA_SOL }, uRealce: { value: realce },
     });
     if (rostro) ponerRostro(shader, rostro);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTICE}\n${texturas ? '' : VERTICE_TONOS}\n${hunde ? HUNDIR : ''}`)
+      .replace('#include <common>', `#include <common>\n${VERTICE}\n${texturas ? '' : VERTICE_TONOS}\n${hunde ? HUNDIR : ''}\n${fantasma ? 'varying float vQueda;' : ''}`)
       .replace('#include <color_vertex>', texturas ? '' : '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2)); vDatos = vec2(brillo, metal);')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${hunde ? APLICAR_HUNDIR : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${hunde ? (fantasma ? VERTICE_FANTASMA : VERTICE_FIJO) : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vNormalMundo = mat3(modelMatrix) * objectNormal;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENTO}\n${texturas ? '' : 'varying vec2 vDatos;'}`)
+      .replace('#include <common>', `#include <common>\n${FRAGMENTO}\n${texturas ? '' : 'varying vec2 vDatos;'}\n${fantasma ? 'varying float vQueda;' : ''}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${fantasma ? 'diffuseColor.a = vQueda;' : ''}`)
       .replace(/vec3 outgoingLight = [^;]+;/, `${texturas ? DE_TEXTURAS : DE_VERTICES}\n${LUCES}`);
   };
-  material.customProgramCacheKey = () => `patio4-${hunde}-${Boolean(texturas)}-${Boolean(rostro)}`;
+  material.customProgramCacheKey = () => `patio4-${hunde}-${fantasma}-${Boolean(texturas)}-${Boolean(rostro)}`;
   return material;
 }
 
@@ -179,7 +182,7 @@ export function crearMaterialSombra(uniformes) {
     Object.assign(shader.uniforms, uniformes);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${HUNDIR}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${APLICAR_HUNDIR}`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTICE_SOMBRA}`);
   };
   return material;
 }

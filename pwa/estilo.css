@@ -45,9 +45,9 @@
   --izquierda: max(env(safe-area-inset-left), 12px);
 }
 
-/* iOS 26 difumina lo que queda bajo la barra de estado y unos 24 px más: el HUD empieza después. */
+/* iOS 26 difumina lo que queda bajo la barra de estado y unos 43 px más: el HUD empieza después. */
 @media (orientation: portrait) {
-  :root.barra-difusa { --arriba: calc(env(safe-area-inset-top) + 24px); }
+  :root.barra-difusa { --arriba: calc(env(safe-area-inset-top) + 44px); }
 }
 
 * { box-sizing: border-box; }
@@ -59,6 +59,9 @@ html, body {
   user-select: none;
   -webkit-touch-callout: none;
 }
+/* En el iPhone instalado, iOS 26 entrega una página más corta que la pantalla y no dibuja nada debajo de ella, ni
+   siquiera lo fijo. Solo la agranda si el documento mide lo que la pantalla (WebKit 301108); 100lvh evita pasarse. */
+:root.instalada { position: static; min-height: min(100lvh, calc(100% + env(safe-area-inset-top))); }
 #lienzo, #interfaz {
   position: fixed;
   top: 0;

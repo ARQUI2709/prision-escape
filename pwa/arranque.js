@@ -46,8 +46,8 @@ async function copiarJuego(mp, { version, python }) {
   }));
 }
 
-// Instalada en el iPhone, la página mide de menos justo lo que ocupa la barra de estado y deja una franja
-// vacía abajo. Si falta solo eso, se usa el alto real de la pantalla.
+// Instalada en el iPhone, la página puede medir de menos justo lo que ocupa la barra de estado. La regla
+// `.instalada` de estilo.css hace que iOS la agrande; mientras tanto, el juego ya usa el alto real de la pantalla.
 const FALTANTE_MAXIMO = 70;
 function ajustarAlto() {
   if (navigator.standalone !== true) return;
@@ -62,6 +62,7 @@ function ajustarAlto() {
 }
 
 function prepararPantalla() {
+  document.documentElement.classList.toggle('instalada', navigator.standalone === true);
   // anchor-name llegó a Safari con iOS 26, la versión que difumina bajo la barra de estado.
   const difumina = navigator.standalone === true && CSS.supports('anchor-name: --a');
   document.documentElement.classList.toggle('barra-difusa', difumina);

@@ -1,5 +1,5 @@
 // GENERADO por herramientas/empaquetar.py a partir de herramientas/sw.plantilla.js. No editar sw.js a mano.
-const VERSION = 'c86d72550804';
+const VERSION = 'f879ac716a66';
 const ARCHIVOS = [
   "./",
   "archivos.json",
@@ -10,6 +10,7 @@ const ARCHIVOS = [
   "escena/espejo.js",
   "escena/material.js",
   "escena/modelos.js",
+  "escena/muros.js",
   "escena/planta.js",
   "escena/rostro.js",
   "juego/__init__.py",

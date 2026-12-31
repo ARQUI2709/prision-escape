@@ -154,7 +154,7 @@ Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.
 
 - **Cámara:** ortográfica, a 45° y con 40° de elevación, desde el sureste. Una casilla mide 1; x va al este y z al sur (la `y` del mapa); la altura es la `y` de three.js.
 - **Controles:** el joystick apunta en la pantalla y `controles.al_mapa` lo gira al mapa. Si el dedo va a menos de 10° de un corredor, el jugador camina derecho.
-- **Muros:** los que quedan entre la cámara y el jugador bajan casi hasta el piso, en la tarjeta gráfica. Cada casilla está arriba o abajo, para que el corte sea limpio.
+- **Muros:** solo se quitan los que le tapan la vista al jugador, y vuelven cuando se aleja (`escena/muros.js`). Cada casilla está alta o baja, nunca a media altura: cambia con un desvanecido corto. Las puertas abiertas se quitan igual; las cerradas se quedan, para que se vean.
 - **Noche:** las lámparas se calculan una sola vez, recortadas por los muros. Lo que se mueve (linternas, reflectores, jugador) usa hasta 10 focos.
 - **Calidad:** si el promedio de 90 cuadros no alcanza, baja la nitidez y después las sombras.
 - **Unidades en pantalla:** píxeles CSS en todas las funciones de la escena.

@@ -143,7 +143,7 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 
 ## 11. Entrega y mantenimiento
 - **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
-- **Versión:** 0.3.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
+- **Versión:** 0.3.1, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
 - **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
 - **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython, three.js, PeerJS y las tipografías están copiados en el repositorio. Lo único que depende de un tercero es encontrarse en grupo: si el servicio público de PeerJS cambia o cierra, ese modo deja de funcionar y el de un jugador sigue igual.
 
@@ -173,3 +173,5 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - 2026-12-31 — `preso-juego` y `guardia-juego` reemplazan a los personajes anteriores, con rostro generado — aprobado. Los rasgos ligados al apodo (las pecas de Pecas, el pelo rubio de El Mono) no cambian.
 - 2026-12-31 — Chucho atiende la chaza en lugar de Doña Chela — pedido expreso; es un preso más, así que hay que esperar a que llegue al puesto.
 - 2026-12-31 — En grupo, los demás ven tu rostro — aprobado; a la sala solo viajan 14 números.
+- 2026-12-31 — En el iPhone instalado, el documento mide lo que la pantalla y el HUD baja 44 px en vez de 24 — el teléfono mostró que agrandar solo el juego no quita la franja, porque iOS recorta lo que pasa del borde de la página. Se conserva `black-translucent`: quitarlo obligaría a reinstalar y se podría perder la partida. Falta confirmarlo en el teléfono.
+- 2026-12-31 — Solo se quitan los muros que tapan al jugador, sin movimiento visible — pedido expreso. Las puertas abiertas que lo tapan también desaparecen; las cerradas se quedan, porque hay que saber que están ahí.

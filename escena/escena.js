@@ -8,7 +8,8 @@ import { Reparto } from './actores.js';
 import { Bloques } from './bloques.js';
 import { Espejo } from './espejo.js';
 import { crearLuces, crearMaterial, crearMaterialSombra, crearUniformes, ELEVACION, FOCOS, HACIA_CAMARA, HACIA_SOL } from './material.js';
-import { Planta } from './planta.js';
+import { Muros } from './muros.js';
+import { MURO, Planta } from './planta.js';
 
 const CASILLAS_VERTICAL = 9.6;          // casillas a lo ancho con el teléfono parado
 const CASILLAS_HORIZONTAL = 8.6;        // y a lo alto con el teléfono acostado
@@ -46,6 +47,8 @@ export class Escena {
     this.dibujo.autoClear = false;
     this.uniformes = crearUniformes();
     this.fijo = crearMaterial(this.uniformes, { hunde: true, realce: 0.05 });
+    const fantasma = crearMaterial(this.uniformes, { hunde: true, fantasma: true, realce: 0.05 });
+    this.muros = new Muros(this.uniformes);
     this.vivo = crearMaterial(this.uniformes, { realce: REALCE_VIVO });
 
     this.escena = new Scene();
@@ -58,7 +61,7 @@ export class Escena {
     this.subsuelo.visible = false;
     this.escena.add(this.superficie, this.subsuelo);
     const sombra = crearMaterialSombra(this.uniformes);
-    this.capas = [new Bloques(this.superficie, modelos, this.fijo, sombra), new Bloques(this.subsuelo, modelos, this.fijo, sombra)];
+    this.capas = [this.superficie, this.subsuelo].map((grupo) => new Bloques(grupo, modelos, this.fijo, sombra, fantasma));
     this.cuerpos = cuerpos;
     const vestir = (opciones) => crearMaterial(this.uniformes, { realce: REALCE_VIVO, ...opciones });
     this.reparto = new Reparto(this.escena, modelos, this.vivo, cuerpos, vestir);
@@ -207,6 +210,7 @@ export class Escena {
     this.conos.forEach((cono) => { cono.visible = false; });
     this._crearCampo(ancho, alto);
     this.planta = new Planta(ancho, alto, letras);
+    this.muros.empezar(ancho, alto);
     const { textura, medidas } = this.planta.mapaDeLuz(lamparas.split(/[;,]/).map(Number));
     this.uniformes.uMapaLuz.value.dispose();
     this.uniformes.uMapaLuz.value = textura;
@@ -216,6 +220,10 @@ export class Escena {
 
   /** Pieza fija. (x, y) es el centro en casillas; (cx, cy), la casilla que manda si se hunde. Modelo vacío: la quita. */
   poner(capa, clave, modelo, x, y, giro, hunde, cx, cy) {
+    if (hunde && !clave.startsWith('cuadro:')) {        // los cuadros siguen a su muro
+      const px = Math.floor(cx), py = Math.floor(cy);
+      this.muros.anotar(px, py, hunde, this.planta.tipo[py * this.planta.ancho + px] !== MURO);
+    }
     this.capas[capa].poner(clave, modelo, x, y, giro, hunde, cx, cy);
   }
 
@@ -235,12 +243,14 @@ export class Escena {
     if (silueta) silueta.visible = !this.tunel && this._tapado(x, y);
   }
 
-  /** ¿Hay un muro entre (x, y) y la cámara? La malla deja ver y los muebles son bajos: esos no cuentan. */
+  /** ¿Hay un muro alto o una puerta cerrada entre (x, y) y la cámara? La malla deja ver y los muebles son bajos: esos no cuentan. */
   _tapado(x, y) {
     const { planta } = this;
     return [0.4, 0.8, 1.2, 1.6].some((d) => {
       const cx = Math.floor(x + d), cy = Math.floor(y + d);
-      return cx < planta.ancho && cy < planta.alto && planta.opaco[cy * planta.ancho + cx];
+      if (cx >= planta.ancho || cy >= planta.alto) return false;
+      const i = cy * planta.ancho + cx;
+      return planta.opaco[i] && !(planta.tipo[i] === MURO && this.muros.baja(cx, cy));
     });
   }
 
@@ -419,6 +429,7 @@ export class Escena {
     const mx = x - corre, mz = y - corre;
     const { centro } = this;
     if (!this.lista || Math.abs(mx - centro.x) + Math.abs(mz - centro.z) > SALTO) {
+      this.muros.actualizar(x, y, 0, true);
       centro.set(mx, 0, mz);
       this.lista = true;
     } else {
@@ -429,7 +440,8 @@ export class Escena {
     this.camara.position.copy(HACIA_CAMARA).multiplyScalar(60).add(centro);
     this.camara.lookAt(centro);
     this.camara.updateMatrixWorld();
-    this.uniformes.uJugador.value.set(x, y, 1);
+    this.muros.actualizar(x, y, dt, false);
+    this.capas[0].mostrarFantasmas(this.muros.cambiando);
   }
 
   /** Punto del mundo → píxel CSS. */

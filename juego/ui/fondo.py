@@ -23,6 +23,8 @@ PISOS_LIBRES = ('celda', 'taller', 'tierra', 'afuera', 'patio')
 # Cuánto baja cada muro cuando le tapa la vista al jugador
 CADA_PUNTAL = 3
 HUNDE_MURO, HUNDE_EXTERIOR, HUNDE_TORRE = 1.02, 1.82, 5.0
+CUELGA = 0.38                       # lo que cuelga del muro baja esto de más, para que no asome en el piso
+HUNDE_PUERTA = 1.4                  # desaparece entera, pero solo abierta: cerrada hay que verla
 TORRES = ((2.0, 3.0), (44.0, 3.0), (2.0, 42.0), (44.0, 42.0))
 LUZ_REFLECTOR = ((2.0, 42.0), (44.0, 42.0))     # de qué torre sale cada reflector
 # Lámparas que quedan prendidas: x, y, radio
@@ -215,11 +217,11 @@ class Fondo:
         self._poner('mueble', x, y, modelo, giro)
 
     def _armar_puerta(self, x: int, y: int):
-        modelo = PUERTAS[FILAS[y][x]]
+        modelo, hunde = PUERTAS[FILAS[y][x]], 0
         if self.partida.mapa.puerta_abierta(x, y):
-            modelo += '_abierta'
+            modelo, hunde = modelo + '_abierta', HUNDE_PUERTA
         vertical = caracter(x, y - 1) in MUROS and caracter(x, y + 1) in MUROS
-        self._poner('puerta', x, y, modelo, 90 if vertical else 0)
+        self._poner('puerta', x, y, modelo, 90 if vertical else 0, hunde)
 
     def _armar_malla(self, x: int, y: int):
         sigue = _lados(x, y, '=M', True)
@@ -248,7 +250,7 @@ class Fondo:
         for i, (modelo, x, y, giro) in enumerate(DE_PISO + DE_AFUERA):
             self.escena.poner(SUPERFICIE, 'adorno:%d' % i, modelo, x + 0.5, y + 0.5, giro, 0, x, y)
         for i, (modelo, x, y, giro) in enumerate(DE_MURO):
-            hunde = HUNDE_EXTERIOR if caracter(int(x + 0.5), int(y + 0.5)) == 'M' else HUNDE_MURO
+            hunde = CUELGA + (HUNDE_EXTERIOR if caracter(int(x + 0.5), int(y + 0.5)) == 'M' else HUNDE_MURO)
             en_x, en_y = (x + 0.5, y + 1) if giro == 0 else (x + 1, y + 0.5)
             self.escena.poner(SUPERFICIE, 'cuadro:%d' % i, modelo, en_x, en_y, giro, hunde, int(x + 0.5) + 0.5, int(y + 0.5) + 0.5)
 
