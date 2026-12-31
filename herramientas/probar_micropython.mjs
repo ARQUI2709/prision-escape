@@ -1,6 +1,9 @@
 // Corre las pruebas dentro de MicroPython y mide cuánto tarda la lógica por cuadro.
 // Uso: node herramientas/probar_micropython.mjs [--solo-tiempos | --solo-pruebas] [filtro]
+// Las pruebas se reparten en varios procesos; los tiempos se miden después, con la máquina libre.
+import { spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +16,8 @@ const CUADROS_POR_DIA = 360 * 60 + 60;
 const { loadMicroPython } = await import(join(RAIZ, 'motor', 'micropython.js'));
 const argumentos = process.argv.slice(2);
 const filtro = argumentos.find((a) => !a.startsWith('--')) ?? '';
+const PARTES = Math.max(1, Math.min(4, availableParallelism() - 1));
+const parte = Number(argumentos.find((a) => a.startsWith('--parte='))?.slice(8) ?? -1);       // la pone repartir()
 
 function buscarPython(carpeta) {
   return readdirSync(carpeta, { withFileTypes: true }).flatMap((entrada) => {
@@ -41,10 +46,11 @@ async function iniciar() {
 }
 
 // Cada prueba se llama por separado desde JS, como los cuadros del juego: así la memoria se libera entre una y otra.
-async function correrPruebas() {
+async function correrParte() {
   const mp = await iniciar();
   let superadas = 0;
   let total = 0;
+  let turno = 0;
   const modulos = readdirSync(join(RAIZ, 'tests')).filter((n) => /^test_.*\.py$/.test(n)).map((n) => n.slice(0, -3)).sort();
   mp.runPython(`
 import sys
@@ -67,10 +73,13 @@ def _correr(modulo, prueba):
     try {
       nombres = listar(modulo).split(' ').filter((n) => n && `${modulo}.${n}`.includes(filtro));
     } catch (error) {
+      if (parte) continue;      // que lo cuente una sola parte
       total += 1;
       console.log(`FALLA al importar ${modulo}: ${error.message}`);
     }
     for (const nombre of nombres) {
+      turno += 1;
+      if (turno % PARTES !== parte) continue;
       const inicio = performance.now();
       total += 1;
       if (correr(modulo, nombre)) superadas += 1;
@@ -78,6 +87,22 @@ def _correr(modulo, prueba):
       if (ms > 3000) console.log(`  ${modulo}.${nombre}: ${(ms / 1000).toFixed(1)} s`);
     }
   }
+  console.log(`CUENTA ${superadas} ${total}`);
+}
+
+async function correrPruebas() {
+  const cuentas = await Promise.all(Array.from({ length: PARTES }, (_, n) => new Promise((listo) => {
+    const hijo = spawn(process.execPath, [fileURLToPath(import.meta.url), `--parte=${n}`, filtro], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let texto = '';
+    hijo.stdout.on('data', (dato) => { texto += dato; });
+    hijo.on('close', (codigo) => {
+      const cuenta = texto.match(/^CUENTA (\d+) (\d+)$/m);
+      process.stdout.write(texto.replace(/^CUENTA .*\n/m, ''));
+      if (!cuenta) console.log(`FALLA: la parte ${n} se cerró con código ${codigo}`);
+      listo(cuenta ? [Number(cuenta[1]), Number(cuenta[2])] : [0, 1]);
+    });
+  })));
+  const [superadas, total] = cuentas.reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0]);
   console.log(`MicroPython: ${superadas}/${total} pruebas superadas`);
   return superadas === total && total > 0;
 }
@@ -150,6 +175,10 @@ def plan():
   return bien;
 }
 
+if (parte >= 0) {
+  await correrParte();
+  process.exit(0);
+}
 let bien = true;
 if (!argumentos.includes('--solo-tiempos')) bien = await correrPruebas() && bien;
 if (!argumentos.includes('--solo-pruebas')) bien = await medirTiempos() && bien;

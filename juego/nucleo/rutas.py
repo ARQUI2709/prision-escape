@@ -1,7 +1,7 @@
 """Campos de dirección: para un destino, hacia dónde caminar desde cada casilla.
 
 Se calculan con una búsqueda en anchura repartida entre cuadros y se guardan, porque los
-destinos de la rutina siempre son los mismos. El de la persecución se rehace sin parar.
+destinos de la rutina siempre son los mismos. El de cada persecución se rehace sin parar.
 Cada casilla vale 0 (sin ruta), 1 + dirección (0 abajo, 1 izquierda, 2 derecha, 3 arriba) o LLEGO.
 """
 from array import array
@@ -75,17 +75,50 @@ class _Busqueda:
         return i - inicio
 
 
+class _Persecucion:
+    """El campo hacia donde creen que está un jugador; el anterior sirve mientras se calcula el nuevo."""
+
+    def __init__(self):
+        self.campo = None
+        self._busqueda = _Busqueda()
+        self._destino = -1
+        self._destino_nuevo = -1
+        self._siguiente = None
+
+    @property
+    def activa(self) -> bool:
+        return self._destino_nuevo >= 0
+
+    def apuntar(self, destino: int):
+        self._destino_nuevo = destino
+
+    def terminar(self):
+        self.campo = None
+        self._busqueda.campo = None
+        self._siguiente = None
+        self._destino = self._destino_nuevo = -1
+
+    def procesar(self, paso_guardias, presupuesto: int) -> int:
+        busqueda = self._busqueda
+        if not busqueda.activa:
+            if self._destino_nuevo == self._destino:
+                return 0
+            self._destino = self._destino_nuevo
+            self._siguiente = bytearray(TOTAL)
+            busqueda.empezar(paso_guardias, self._destino, self._siguiente)
+        gastadas = busqueda.avanzar(presupuesto)
+        if not busqueda.activa:
+            self.campo = self._siguiente
+        return gastadas
+
+
 class Rutas:
     def __init__(self):
-        self.campo_persecucion = None
         self.casillas_gastadas = 0          # en el último cuadro, para las pruebas
         self._campos = {}
         self._pendientes = []
         self._rutina = _Busqueda()
-        self._persecucion = _Busqueda()
-        self._destino = -1
-        self._destino_nuevo = -1
-        self._siguiente = None
+        self._persecuciones = [_Persecucion()]      # una por jugador; las demás se crean al necesitarlas
         self._siguiente_rutina = None
 
     def campo(self, destino: int):
@@ -95,36 +128,36 @@ class Rutas:
             self._pendientes.append(destino)
         return campo
 
-    def perseguir(self, destino: int):
-        self._destino_nuevo = destino
+    @property
+    def campo_persecucion(self):
+        return self.campo_hacia(0)
 
-    def dejar_de_perseguir(self):
-        self.campo_persecucion = None
-        self._persecucion.campo = None
-        self._siguiente = None
-        self._destino = self._destino_nuevo = -1
+    def campo_hacia(self, i: int):
+        """El campo hacia el rastro del jugador `i`, o None."""
+        return self._persecuciones[i].campo if i < len(self._persecuciones) else None
+
+    def perseguir(self, destino: int, i: int = 0):
+        while i >= len(self._persecuciones):
+            self._persecuciones.append(_Persecucion())
+        self._persecuciones[i].apuntar(destino)
+
+    def dejar_de_perseguir(self, i: int = 0):
+        if i < len(self._persecuciones):
+            self._persecuciones[i].terminar()
 
     def procesar(self, paso_guardias):
         """Avanza las búsquedas pendientes sin pasarse del presupuesto del cuadro."""
         gastadas = 0
-        if self._destino_nuevo >= 0:
-            gastadas = self._procesar_persecucion(paso_guardias)
+        activas = 0
+        for persecucion in self._persecuciones:
+            if persecucion.activa:
+                activas += 1
+        for persecucion in self._persecuciones:
+            if persecucion.activa:
+                gastadas += persecucion.procesar(paso_guardias, CASILLAS_POR_CUADRO // activas)
         if self._pendientes and gastadas < CASILLAS_POR_CUADRO:
             gastadas += self._procesar_rutina(CASILLAS_POR_CUADRO - gastadas)
         self.casillas_gastadas = gastadas
-
-    def _procesar_persecucion(self, paso_guardias) -> int:
-        busqueda = self._persecucion
-        if not busqueda.activa:
-            if self._destino_nuevo == self._destino:
-                return 0
-            self._destino = self._destino_nuevo
-            self._siguiente = bytearray(TOTAL)
-            busqueda.empezar(paso_guardias, self._destino, self._siguiente)
-        gastadas = busqueda.avanzar(CASILLAS_POR_CUADRO)
-        if not busqueda.activa:
-            self.campo_persecucion = self._siguiente
-        return gastadas
 
     def _procesar_rutina(self, presupuesto: int) -> int:
         busqueda = self._rutina

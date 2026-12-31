@@ -99,6 +99,12 @@ HUECO = (17, 18)            # piso flojo donde empieza el túnel
 PUERTA_CELDA = (18, 15)
 CALABOZO = (36, 9)          # donde aparece al ser atrapado
 
+# Cooperativo: sitio de cada puesto (el 0 es el de siempre)
+JUGADORES_MAXIMOS = 4
+INICIOS = (INICIO, (17, 17), (18, 16), (17, 16))
+CALABOZOS = (CALABOZO, (37, 9), (36, 10), (37, 10))
+LITERAS = (CAMA, (19, 16))  # cabeceras; la segunda solo está con 3 o 4 jugadores
+
 # Centro de cada zona, para la flecha guía
 CENTROS = {
     'pasillo': (18, 13), 'comedor': (12, 24), 'taller': (34, 24), 'patio': (24, 32),

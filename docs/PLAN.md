@@ -1,12 +1,12 @@
 # Fuga del Patio 4 — Plan de desarrollo
 
-Estado: Nivel 10/11 · falta publicar y probar en un iPhone real · Última actualización: 2026-12-30
+Estado: v2 en nivel 10/11 · falta probar en teléfonos reales y publicar · Última actualización: 2026-12-30
 
 ## 1. Misión
 - **Problema:** tener un juego de fuga con estrategia y planeación que se pueda jugar en el iPhone en ratos cortos, sin instalar nada desde una tienda.
 - **Para quién:** el dueño del proyecto y sus amigos, que lo reciben por un enlace.
-- **Dónde lo usa:** iPhone, instalado desde Safari a la pantalla de inicio; en vertical y en horizontal; con o sin conexión. Un jugador por teléfono.
-- **Cómo debe funcionar:** se ve desde arriba. El jugador cumple la rutina diaria de la cárcel, consigue y fabrica objetos a escondidas y se fuga sin que lo descubran.
+- **Dónde lo usa:** iPhone, instalado desde Safari a la pantalla de inicio; en vertical y en horizontal; con o sin conexión. Un jugador por teléfono; en grupo, hasta 4 teléfonos con conexión.
+- **Cómo debe funcionar:** se ve en 3D isométrico. El jugador cumple la rutina diaria de la cárcel, consigue y fabrica objetos a escondidas y se fuga sin que lo descubran.
 - **Ambiente:** cárcel latinoamericana ficticia, con humor y jerga local. Nombre, personajes, textos y gráficos originales.
 - **Alcance de la v1:**
   - 1 cárcel completa.
@@ -15,8 +15,11 @@ Estado: Nivel 10/11 · falta publicar y probar en un iPhone real · Última actu
   - Inventario y fabricación de objetos.
   - 2 rutas de fuga.
   - Guardado automático en el teléfono.
-- **Fuera de alcance (v1):** varias cárceles, multijugador, cuentas, tabla de puntajes en línea, compras, anuncios, App Store.
-- **Privacidad:** no pide ni envía datos personales; la partida queda solo en el teléfono.
+- **Alcance de la v2:**
+  - Estética 3D isométrica en lugar de pixel art: presos, guardias, escenarios, muebles, decoraciones, objetos e interfaz.
+  - Cooperativo de 2 a 4, cada uno en su teléfono, con un código de sala de 4 letras.
+- **Fuera de alcance:** varias cárceles, competitivo, chat, servidor propio, cuentas, tabla de puntajes en línea, compras, anuncios, App Store.
+- **Privacidad:** solo, no envía nada; la partida queda en el teléfono. En grupo se conecta por PeerJS, un servicio público de terceros: ese servicio y los demás jugadores pueden ver la dirección IP, y así se avisa antes de la primera conexión. El apodo solo llega a la sala.
 - **Terminado cuando:**
   1. Se instala desde Safari y abre a pantalla completa.
   2. Funciona en modo avión después de la primera carga.
@@ -24,6 +27,7 @@ Estado: Nivel 10/11 · falta publicar y probar en un iPhone real · Última actu
   4. Al girar el teléfono la interfaz se adapta y no se pierde la partida.
   5. Al cerrar y volver a abrir, la partida continúa donde iba.
   6. Se juega fluido (30 cuadros por segundo o más) en un iPhone real.
+  7. Cuatro teléfonos entran con un código, se fugan juntos, y quien se cae vuelve a su puesto.
 
 ## 2. Diseño (flujo)
 ```mermaid
@@ -45,18 +49,41 @@ flowchart TD
   F -- Sí --> L[¡Libre! Días, ruta y puntaje]
 ```
 - **Pantallas:** título, juego, bolso y fabricación, escondite, tienda, diálogo, plan y mapa, pausa, calabozo, victoria.
+- **Pantallas en grupo:** aviso de conexión, apodo y código, sala de espera, gavilla (pausa que no detiene), novedad, boleta de grupo, reconectando y sala cerrada.
 - **Ruta 1 — El túnel:** pala, tapete y muñeco; se cava desde la celda por debajo del muro.
 - **Ruta 2 — La malla:** ganzúa, cortafrío y muñeco; se cruza el patio de noche esquivando los reflectores.
 - **Al ser atrapado:** calabozo. Se pierde lo prohibido que se lleva encima; se conserva lo escondido y el túnel tapado.
 - **Ritmo:** un día dura 6 minutos reales; una fuga toma entre 3 y 6 días.
 
+### Jugar en grupo
+```mermaid
+flowchart TD
+  T[Título: Fuga en grupo] --> A{¿Ya aceptó el aviso de PeerJS y la IP?}
+  A -- No --> V[Aviso] -- Entendido --> E
+  V -- Mejor juego solo --> T
+  A -- Sí --> E[Apodo]
+  E -- Crear --> C[Código de 4 letras] --> S[Sala de espera]
+  E -- Entrar --> X{¿Existe y tiene cupo?}
+  X -- No --> N[Dice por qué] --> E
+  X -- Sí --> S
+  S --> J[Juegan en la misma cárcel]
+  J --> R{¿Se cortó?}
+  R -- Un invitado --> G[Se le guarda el puesto 60 s] --> J
+  R -- El anfitrión se fue --> F[Se cierra la sala; queda guardada en su teléfono]
+  J --> L{¿Salieron todos?}
+  L -- No --> M[El que salió o cayó mira a los demás] --> J
+  L -- Sí --> B[Boleta de grupo] --> S
+```
+
 ## 3. Arquitectura
 Detalle completo y contrato entre capas en [`ARQUITECTURA.md`](ARQUITECTURA.md).
-- **Stack:** Python con MicroPython (WebAssembly) + canvas 2D + HTML para HUD y paneles.
+- **Stack:** Python con MicroPython (WebAssembly) + three.js para la escena 3D + HTML para HUD y paneles + PeerJS (WebRTC) para jugar en grupo.
+- **Arte:** los modelos se escriben como código en Python y se empacan en un solo archivo. Guía en [`ARTE3D.md`](ARTE3D.md).
+- **Cooperativo:** el teléfono de quien crea la sala corre la única partida; los demás mandan su joystick y reciben fotos del estado. Contrato en [`COOPERATIVO.md`](COOPERATIVO.md).
 - **Por qué MicroPython y no Pyodide:** medido en navegador con la CPU frenada 4×, arranca en 0,1 s contra 6,4 s y pesa 0,23 MB contra 6,3 MB.
 - **Despliegue:** GitHub Pages desde la rama `main`, carpeta raíz. Gratis para repositorios públicos.
-- **Datos:** la partida vive en `localStorage` de cada teléfono. No hay servidor ni credenciales.
-- **Límites:** GitHub Pages permite 1 GB por sitio y 100 GB de tráfico al mes; el juego pesa menos de 1 MB.
+- **Datos:** la partida vive en `localStorage` de cada teléfono; la de grupo, aparte, en el de quien creó la sala. No hay servidor propio ni credenciales.
+- **Límites:** GitHub Pages permite 1 GB por sitio y 100 GB de tráfico al mes; el juego pesa 4,4 MB (3,4 MB comprimido), casi la mitad en modelos 3D.
 
 ## 5. Modelo de datos
 | Entidad | Campos principales | Dónde |
@@ -80,25 +107,30 @@ Tabla completa con casos límite en [`ARQUITECTURA.md`](ARQUITECTURA.md#reglas-d
 Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopartidapartida).
 
 ## 9. Integración (recorrido punta a punta)
-`herramientas/partida_en_pantalla.cjs` juega partidas completas usando solo joystick, botones y paneles. Ganó por ambas rutas en 3 a 4 días de juego, sin errores.
+- `herramientas/partida_en_pantalla.cjs` juega partidas completas usando solo joystick, botones y paneles. Ganó por ambas rutas, sin errores.
+- `herramientas/partida_en_grupo.cjs` une 4 páginas del juego: entran por enlace y por código, juegan, uno cae al calabozo, a otro se le corta y vuelve, otro se va, se fugan, arrancan otra y retoman una guardada.
 
-## 10. Pruebas — 190/190 superadas
+## 10. Pruebas — 342/342 superadas
 | Qué | Resultado |
 |---|---|
-| Reglas de la lógica (pytest) | 190/190 |
-| Las mismas pruebas dentro de MicroPython | 190/190 |
+| Reglas de la lógica, cooperativo, fotos y red (pytest) | 342/342 |
+| Las mismas pruebas dentro de MicroPython | 342/342 |
 | Partida completa en pantalla: túnel (vertical) y malla (horizontal) | Ganadas las dos |
-| Equilibrio: 30 semillas por ruta | Ganadas 60 de 60; túnel 3–4 días, malla 2–6 días |
-| Sin conexión en subcarpeta, con partida guardada | Bien |
-| Tiempo de Python por cuadro | Media 0,5–0,7 ms acelerado, 0,8–2 ms en uso normal; el límite para 60 fps es 16 ms |
+| Red con PeerJS entre 4 páginas, servidor de señales local | 28/28 |
+| Partida en grupo en 4 páginas, usando la pantalla | 34/34 |
+| Equilibrio en grupo: 2, 3 y 4 jugadores, 16 semillas por ruta | Ganadas 94 de 96; túnel 3–4 días, malla casi siempre 2–6 |
+| Corrimiento del invitado con 100 ms de ida y vuelta | Máximo 1,04 casillas; se corrige en 0,32 s |
+| Sin conexión en subcarpeta, con partida guardada | Bien; el modo en grupo avisa que no hay internet |
+| Pedidos a otros sitios jugando solo | Ninguno |
+| Tiempo de Python por cuadro | Media 0,3–0,9 ms con uno; 0,6 ms de lógica con cuatro; el límite para 60 fps es 16 ms |
 
-**Sin verificar:** Safari en un iPhone real (fluidez, sonido, instalación). Solo se probó en Chromium emulando iPhone.
+**Sin verificar:** Safari en un iPhone real (fluidez del 3D, sonido, instalación, segundo plano) y el servicio público de PeerJS en redes de verdad. Solo se probó en Chromium y con un servidor de señales local.
 
 ## 11. Entrega y mantenimiento
 - **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
-- **Versión:** 1.0.0, candidata hasta probarla en un iPhone.
+- **Versión:** 2.0.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
 - **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
-- **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython y la tipografía están copiados en el repositorio, así que no dependen de servicios de terceros.
+- **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython, three.js, PeerJS y las tipografías están copiados en el repositorio. Lo único que depende de un tercero es encontrarse en grupo: si el servicio público de PeerJS cambia o cierra, ese modo deja de funcionar y el de un jugador sigue igual.
 
 ## Registro de decisiones
 - 2026-12-29 — Lógica del juego en Python dentro del navegador — es el lenguaje pedido, e iOS no ejecuta Python de forma nativa.
@@ -110,4 +142,10 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - 2026-12-29 — Se publica desde `main` — autorizado crear la rama cuando la v1 esté probada.
 - 2026-12-29 — Nombre: «Fuga del Patio 4».
 - 2026-12-30 — La malla solo se corta de noche y los guardias persiguen a 4,5 en vez de 4,7 — equilibrio: de día la fuga era trivial y de cerca casi nadie escapaba.
+- 2026-12-30 — 3D real con three.js en lugar de pixel art — pedido expreso; permite sombras, luz de noche y muros que bajan para no tapar al preso. three.js va recortado para que pese menos.
+- 2026-12-30 — Modelos escritos como código, no hechos en un programa de modelado — son originales, pesan poco y se corrigen con un cambio de texto.
+- 2026-12-30 — Cooperativo de hasta 4 y no competitivo — aprobado; aprovecha la misma cárcel y las mismas rutas.
+- 2026-12-30 — Código corto con PeerJS — aprobado sabiendo que ese servicio ve la IP. Se le quitó el servidor STUN de Google que trae de fábrica, para no sumar otro tercero.
+- 2026-12-30 — En grupo nada pausa el juego — pausar el de uno detendría el de todos.
+- 2026-12-30 — Si se va quien creó la sala, se acaba para todos — pasarle la partida a otro teléfono en caliente es complejo y frágil; a cambio, queda guardada y se puede seguir otro día.
 - 2026-12-30 — La puerta del fondo del pasillo se deja como atajo — premia explorar con la ganzúa.

@@ -1,6 +1,6 @@
 """Lo que se ve encima del mundo mientras se juega: boleta del horario, medidores, botones y avisos."""
 from juego.datos.horario import HORARIO
-from juego.ui.iconos import ICONOS
+from juego.ui.iconos import ICONOS, icono3d_html
 from juego.ui.navegador import escapar, por_id
 
 ALERTA = 75             # desde aquí la sospecha late
@@ -14,16 +14,20 @@ SELLOS = {
     'prohibido': ('mal', 'Prohibido'), 'ajena': ('mal', 'Celda ajena'), 'noche': ('mal', 'A tu celda'),
     'fuera': ('mal', 'No es aquí'), 'gracia': ('ojo', 'Ve llegando'), 'ok': ('bien', 'Donde toca'),
     'libre': ('bien', 'Sin afán'), 'tunel': ('ojo', 'Bajo tierra'),
+    'calabozo': ('mal', 'Calabozo'), 'fugado': ('bien', 'Ya saliste'),
 }
 ZONAS_DE = {actividad: zonas for _, actividad, _, zonas, _ in HORARIO}
 
 HTML = f'''
 <div id="alarma"></div>
+<div id="mando" aria-hidden="true"><i></i></div>
 <div id="hud" hidden>
   <div class="boleta">
-    <p class="boleta-cabeza"><b id="h-hora"></b><span id="h-dia"></span><span id="h-pesos"></span></p>
-    <p class="boleta-actividad"><b id="h-actividad"></b><span id="h-sello" class="sello"></span></p>
-    <p id="h-objetivo"></p>
+    <p class="boleta-cabeza"><b id="h-hora"></b><span id="h-dia"></span></p>
+    <div class="boleta-cuerpo">
+      <p class="boleta-actividad"><b id="h-actividad"></b><span id="h-sello" class="sello"></span></p>
+      <p id="h-objetivo"></p>
+    </div>
     <div class="plazo"><i id="h-plazo"></i></div>
   </div>
   <div class="hud-botones">
@@ -31,8 +35,9 @@ HTML = f'''
     <button type="button" data-juego="pausa" aria-label="Pausa">{ICONOS['pausa']}</button>
   </div>
   <div class="medidores">
-    <div class="medidor" id="h-sospecha">{ICONOS['ojo']}<span>Sospecha</span><b></b><div class="barra"><i></i></div></div>
-    <div class="medidor" id="h-energia">{ICONOS['rayo']}<span>Energía</span><b></b><div class="barra"><i></i></div></div>
+    <div class="medidor" id="h-sospecha">{ICONOS['ojo']}<div class="barra"><i></i><span>Sospecha</span><b></b></div></div>
+    <div class="medidor" id="h-energia">{ICONOS['rayo']}<div class="barra"><i></i><span>Energía</span><b></b></div></div>
+    <p class="pesos" aria-label="Pesos">{icono3d_html('moneda', 26)}<b id="h-pesos"></b></p>
   </div>
   <div class="mandos">
     <div class="secundarios">
@@ -133,6 +138,7 @@ class Hud:
         self.actividad = Texto(por_id('h-actividad'))
         self.sello = Texto(por_id('h-sello'))
         self.clase_sello = Clase(por_id('h-sello'))
+        self.clase_hud = Clase(por_id('hud'))
         self.objetivo = Texto(por_id('h-objetivo'))
         self.plazo = Barra(por_id('h-plazo'))
         self.sospecha = Medidor(por_id('h-sospecha'))
@@ -163,6 +169,7 @@ class Hud:
         self.sello.poner(texto)
         self.clase_sello.poner('sello ' + tono)
         self.bolso.poner('%d/%d' % (len(p.bolso.casillas), p.bolso.capacidad))
+        self.clase_hud.poner('' if p.estado == 'jugando' else 'mirando')
         self._medir(p)
 
     def _medir(self, p):
@@ -180,8 +187,8 @@ class Hud:
         for n in range(3):
             self.botones[n].poner(acciones[n] if n < len(acciones) else None)
 
-    def margenes(self, escala: float) -> tuple:
-        """Cuánto tapa el HUD arriba, a la derecha, abajo y a la izquierda, en píxeles físicos."""
+    def margenes(self) -> tuple:
+        """Cuánto tapa el HUD arriba, a la derecha, abajo y a la izquierda, en píxeles CSS."""
         ancho, alto = self.nodo.clientWidth, self.nodo.clientHeight
         boleta = self.nodo.querySelector('.boleta').getBoundingClientRect()
         medidores = self.nodo.querySelector('.medidores').getBoundingClientRect()
@@ -191,10 +198,12 @@ class Hud:
         derecha = 12 if vertical else ancho - mandos.left
         abajo = alto - mandos.bottom + 76 if vertical else 24
         izquierda = 12 if vertical else boleta.left
-        return (arriba * escala, derecha * escala, abajo * escala, izquierda * escala)
+        return (arriba, derecha, abajo, izquierda)
 
 
 def estado_del_sello(p) -> str:
+    if p.estado != 'jugando':
+        return 'calabozo' if p.estado == 'calabozo' else 'fugado'
     if p.jugador.capa == 1:
         return 'tunel'
     if p.situacion != 'ok':
@@ -217,7 +226,8 @@ class Avisos:
             if aviso[1] == texto:       # repetido: se alarga en vez de amontonarse
                 aviso[0] = ahora + DURACION_AVISO
                 return
-        self.nodo.insertAdjacentHTML('beforeend', '<p class="aviso %s">%s</p>' % (tono, escapar(texto)))
+        dibujo = icono3d_html('campana', 38) if tono == 'campana' else ''
+        self.nodo.insertAdjacentHTML('beforeend', '<p class="aviso %s">%s<span>%s</span></p>' % (tono, dibujo, escapar(texto)))
         self.vivos.append([ahora + DURACION_AVISO + len(texto) * MS_POR_LETRA, texto, self.nodo.lastElementChild])
         if len(self.vivos) > AVISOS_A_LA_VEZ:
             self._quitar(0)

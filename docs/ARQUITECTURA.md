@@ -1,17 +1,19 @@
 # Arquitectura y contrato entre capas
 
-El juego es Python que corre con **MicroPython (WebAssembly)** dentro del navegador.
+El juego es Python que corre con **MicroPython (WebAssembly)** dentro del navegador. El mundo se dibuja en 3D con **three.js**.
 Tres capas, en una sola dirección: `ui` → `nucleo` → `datos`. `nucleo` nunca importa `js` ni nada de `ui`.
+`escena/` y `pwa/red.js` son piezas de la interfaz escritas en JavaScript: no conocen las reglas, solo obedecen a `juego/ui`.
 
 ```
 index.html, sw.js, manifest.webmanifest, pwa/   cáscara PWA (mínimo JS)
-motor/                                          MicroPython
+motor/                                          MicroPython, three.js recortado y PeerJS
+escena/                                         escena 3D: modelos, muros que bajan, luz, personajes, conos
 juego/principal.py                              une interfaz y lógica (clase Aplicacion)
-juego/ui/        Interfaz: dibujo, HUD, controles, paneles, sonido, guardado en localStorage
+juego/ui/        Interfaz: qué va en la escena, HUD, controles, paneles, sala, sonido, guardado en localStorage
 juego/nucleo/    Lógica: Python puro, sin navegador
-juego/datos/     Datos: mapa, horario, objetos, textos, coordenadas de sprites (generado)
-recursos/        sprites.png (generado), íconos, tipografía
-herramientas/    scripts que generan recursos y prueban
+juego/datos/     Datos: mapa, horario, objetos, textos, dónde va cada decoración, posición de cada ícono (generado)
+recursos/        modelos.bin, iconos3d.webp y portada (generados), íconos de la app, tipografías
+herramientas/    scripts que generan recursos y prueban; arte3d/ son los modelos, en Python
 tests/           pruebas (pytest y también dentro de MicroPython)
 ```
 
@@ -27,7 +29,7 @@ Posiciones en casillas con decimales; el centro de la casilla (3, 4) es (3.5, 4.
 ## API del núcleo: `juego.nucleo.partida.Partida`
 
 ```python
-Partida.nueva(semilla: int) -> Partida
+Partida.nueva(semilla: int) -> Partida      # en grupo: nueva(semilla, nombres). Ver COOPERATIVO.md
 Partida.desde_dict(d: dict) -> Partida      # lanza ValueError si los datos no son válidos
 p.a_dict() -> dict                          # solo tipos JSON
 p.actualizar(dt, mx, my)                    # mx, my en [-1, 1]: joystick analógico. dt se recorta a 0.05
@@ -134,21 +136,30 @@ p.plan() -> [{'ruta':'tunel','nombre':str,'pasos':[{'texto','hecho'}]}, {'ruta':
 | Fin del día | en 1800 → día + 1, minuto 360, botín y tienda nuevos, puertas abiertas |
 | Puntaje | `max(100, 2000 - 150 * (dias - 1) - 200 * atrapado)` |
 
-## Sprites
-`herramientas/generar_sprites.py` dibuja `recursos/sprites.png` y escribe `juego/datos/sprites.py` con `HOJA`, `ANCHO_HOJA`, `ALTO_HOJA` y `SPRITES = {nombre: (x, y, ancho, alto)}`. Casillas de 16×16 px; personajes de 16×24 (los pies abajo, centrados).
+## Escena 3D
+Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.md`](ARTE3D.md)) y `herramientas/generar_modelos.py` los empaca en `recursos/modelos.bin`: vértices de 16 bits, normal, color, brillo propio y metal, comprimidos con gzip. No hay texturas: el color va en cada vértice, con la sombra de contacto ya calculada.
 
-| Grupo | Nombres |
+| Pieza | Qué hace |
 |---|---|
-| Pisos (4 variantes `_0`…`_3`) | `piso_celda`, `piso_pasillo`, `piso_comedor`, `piso_cocina`, `piso_taller`, `piso_lavanderia`, `piso_guardias`, `piso_patio`, `piso_pasto`, `piso_afuera`, `tierra` (sin cavar), `tunel` (cavado) |
-| Muros | `muro_tope`, `muro_frente` (interior: crema arriba, zócalo verde agua abajo), `muro_ext_tope`, `muro_ext_frente`, `malla_h`, `malla_v`, `malla_esquina`, `malla_cortada_h`, `malla_cortada_v` |
-| Puertas | `puerta_celda`, `puerta_celda_abierta`, `puerta_patio`, `puerta_patio_abierta`, `puerta_guardias`, `puerta_guardias_abierta` (y las mismas con sufijo `_v` para la puerta de (40, 13), que está en un muro vertical) |
-| Muebles | `cama_cabecera`, `cama_pies`, `cama_muneco` (16×32), `sanitario`, `cajon`, `cajon_propio`, `caneca`, `mesa`, `banca`, `barra`, `bandejas`, `estufa`, `alacena`, `banco_trabajo`, `caja_herramientas`, `lavadora`, `estante`, `ducha`, `archivador`, `escritorio`, `chaza_izq`, `chaza_centro`, `chaza_der`, `pesas`, `banca_patio`, `roca` |
-| Hueco | `hueco_0` (piso flojo), `hueco_1`, `hueco_2`, `hueco_3` (abierto), `hueco_tapado` |
-| Personajes | `{quien}_{abajo,lado,arriba}_{0,1,2}` — `lado` mira a la **derecha**; 0 quieto, 1 y 2 pasos. `quien`: `jugador`, `guardia`, `efrain`, `mono`, `pecas`, `muela`, `nato`, `chucho`, `tuto`, `chela` |
-| Objetos | `obj_{id}` para cada id de `OBJETOS`, 16×16 |
-| Marcas | `marca_exclamacion`, `marca_interrogacion`, `marca_zzz`, `flecha` (apunta a la derecha), `sombra` (elipse translúcida 14×6) |
+| `juego/ui/fondo.py` | Traduce el mapa a piezas: qué modelo va en cada casilla, con qué giro y cuánto baja si tapa al jugador. Después solo cambia lo que cambió (puertas, cortes, hueco, túnel, camas) |
+| `juego/ui/mundo.py` | En cada cuadro le cuenta a la escena dónde está cada quien, qué gesto hace, con qué luz y qué marcas lleva |
+| `escena/escena.js` | Cámara, luces, conos de visión, reflectores, ayudas y calidad. Es la única puerta: `juego/ui` no usa three.js directamente |
+| `escena/bloques.js` | Funde las piezas fijas en bloques de 8×8 casillas: el mapa entero son unas pocas llamadas de dibujo |
+| `escena/actores.js` | Personajes con 7 huesos y poses calculadas (caminar, cavar, comer, dormir, correr…), herramienta en la mano y silueta detrás de los muros |
+| `escena/planta.js` | Lo que se calcula sobre la cuadrícula: hasta dónde llega la vista y el mapa de luz de las lámparas |
+| `escena/material.js` | Luz y sombreado, compartidos con el visor de modelos |
+
+- **Cámara:** ortográfica, a 45° y con 40° de elevación, desde el sureste. Una casilla mide 1; x va al este y z al sur (la `y` del mapa); la altura es la `y` de three.js.
+- **Controles:** el joystick apunta en la pantalla y `controles.al_mapa` lo gira al mapa. Si el dedo va a menos de 10° de un corredor, el jugador camina derecho.
+- **Muros:** los que quedan entre la cámara y el jugador bajan casi hasta el piso, en la tarjeta gráfica. Cada casilla está arriba o abajo, para que el corte sea limpio.
+- **Noche:** las lámparas se calculan una sola vez, recortadas por los muros. Lo que se mueve (linternas, reflectores, jugador) usa hasta 10 focos.
+- **Calidad:** si el promedio de 90 cuadros no alcanza, baja la nitidez y después las sombras.
+- **Unidades en pantalla:** píxeles CSS en todas las funciones de la escena.
+- **three.js recortado:** `herramientas/three.entrada.js` dice qué partes se incluyen y cómo volver a generarlo.
 
 ## Aplicación y cáscara
 `pwa/arranque.js` carga MicroPython, copia los `.py` y hace: `from juego.principal import Aplicacion; app = Aplicacion()`. Luego llama desde JS `app.cuadro(t_ms)` en cada `requestAnimationFrame`, `app.pausar()` cuando la página se oculta y `app.redimensionar()` al cambiar de tamaño u orientación. `Aplicacion` avisa que está lista con la primera llamada a `cuadro`.
 
-`index.html` aporta dos nodos: `<canvas id="lienzo">` (mundo y joystick) y `<div id="interfaz">` (HUD y paneles en HTML). La hoja `pwa/estilo.css` es de la interfaz.
+`pwa/arranque.js` también descarga `recursos/modelos.bin` y define `crearEscena(lienzo)`, que usa `mundo.py`.
+
+`index.html` aporta dos nodos: `<canvas id="lienzo">` (mundo) y `<div id="interfaz">` (HUD y paneles en HTML). La hoja `pwa/estilo.css` es de la interfaz.

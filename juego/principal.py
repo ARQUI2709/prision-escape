@@ -4,6 +4,7 @@ import gc
 from juego.datos.textos import BIENVENIDA
 from juego.nucleo.partida import Partida
 from juego.ui import guardado
+from juego.ui.apodos import Apodos
 from juego.ui.controles import Controles
 from juego.ui.hud import HTML, Avisos, Hud
 from juego.ui.mundo import Mundo
@@ -17,8 +18,7 @@ CUADROS_HUD = 6
 CUADROS_ACCIONES = 4
 GUARDAR_CADA = 10000            # ms
 PAUSA_FINAL = 900               # ms entre que te agarran (o sales) y el panel
-DENSIDAD_MAXIMA = 3
-ALCANCE_TOQUE = 1.1             # casillas entre el toque y lo que se quiere usar
+ALCANCE_TOQUE = 0.95            # casillas entre el toque y lo que se quiere usar
 REPETIBLES = ('cavar', 'picar', 'trabajar')     # siguen solas mientras se mantiene el botón
 TECLAS_ACCION = {'KeyE': 0, 'Space': 0, 'Enter': 0, 'Digit1': 0, 'Digit2': 1, 'Digit3': 2}
 TECLAS_PANEL = {'KeyI': 'bolso', 'KeyM': 'plan', 'Escape': 'pausa', 'KeyP': 'pausa'}
@@ -32,11 +32,13 @@ class Aplicacion:
         self.ajustes = guardado.Ajustes()
         self.record = guardado.leer_record()
         self.ofrecer_instalar = self.ajustes.aviso_instalar and es_instalable_en_ios()
-        self.partida = None         # la que se está jugando
+        self.partida = None         # la que se está jugando: Partida, o PartidaRemota si se entró a la de otro
+        self.linea = None           # EnLinea, desde que se abre la sala por primera vez
         self.guardada = None        # la que ofrece el título
         self.danada = False
         self.ahora = 0.0
         self.ultimo = 0.0
+        self.ms = 16.0              # lo que tardó el último cuadro
         self.cuadros = 0
         self.guardado_en = 0.0
         self.final_en = 0.0
@@ -46,6 +48,7 @@ class Aplicacion:
         self.quieto = False         # el mundo ya está dibujado detrás del panel
         self.sonido = Sonido(self.ajustes.sonido)
         self.mundo = Mundo(self.lienzo)
+        self.apodos = Apodos(interfaz, self.mundo.escena)
         self.hud = Hud()
         self.avisos = Avisos()
         self.controles = Controles(self.lienzo, self._al_tocar_mundo, self._al_teclear)
@@ -58,24 +61,34 @@ class Aplicacion:
         ventana.addEventListener('touchend', self._al_soltar_toque)
         self.redimensionar()
         self.ir_al_titulo()
+        if 'sala=' in str(ventana.location.hash):       # abrieron el enlace que les compartieron
+            self.usar_sala('abrir')
 
     # --- Reloj ---
 
     def cuadro(self, t_ms: float):
-        dt = min((t_ms - self.ultimo) / 1000, DT_MAXIMO * PASOS_MAXIMOS)
+        self.ms = t_ms - self.ultimo
+        dt = min(self.ms / 1000, DT_MAXIMO * PASOS_MAXIMOS)
         self.ultimo = t_ms
         self.ahora = t_ms
         self.cuadros += 1
         if self.avisos.vivos:
             self.avisos.actualizar(t_ms)
+        if self.linea:
+            self.linea.atender(dt)
         if self.partida is None:
             return
-        if self.paneles.abierto:
+        if self.en_grupo:
+            self._avanzar(dt)
+            if self.en_grupo:
+                self.linea.seguir_estado()
+                self.linea.cuidar_panel_abierto(self.cuadros)
+        elif self.paneles.abierto:
             if not self.quieto:
                 self.quieto = True
                 self._dibujar(0.0)
             return
-        if self.partida.estado == 'jugando':
+        elif self.partida.estado == 'jugando':
             self._avanzar(dt)
         elif t_ms >= self.final_en:
             self._abrir_final()
@@ -84,9 +97,12 @@ class Aplicacion:
 
     def _avanzar(self, dt: float):
         mx, my = self.controles.vector()
-        while dt > 0:
-            self.partida.actualizar(min(dt, DT_MAXIMO), mx, my)
-            dt -= DT_MAXIMO
+        if self.en_grupo:
+            self.linea.avanzar(dt, mx, my, DT_MAXIMO)
+        else:
+            while dt > 0:
+                self.partida.actualizar(min(dt, DT_MAXIMO), mx, my)
+                dt -= DT_MAXIMO
         self.atender_eventos()
         if self.sostenida and self.partida.accion_en_curso is None:
             self._repetir_accion()
@@ -99,6 +115,8 @@ class Aplicacion:
         if self.cuadros % CUADROS_HUD == 1:
             objetivo = self.partida.objetivo()
             self.mundo.objetivo = objetivo
+            if objetivo is None and self.en_grupo:
+                objetivo = {'texto': self.linea.nota()}
             self.hud.actualizar(self.partida, objetivo)
 
     def _leer_acciones(self):
@@ -107,8 +125,10 @@ class Aplicacion:
         self.mundo.destacado = (self.acciones[0]['x'], self.acciones[0]['y']) if self.acciones else None
 
     def _dibujar(self, dt: float):
-        self.mundo.dibujar(dt, self.ahora / 1000)
-        self.controles.dibujar(self.mundo.ctx)
+        self.mundo.dibujar(dt, self.ahora / 1000, self.ms)
+        if self.en_grupo:
+            self.apodos.actualizar(self.partida.companeros, self.mundo.seguido, self.ancho, self.alto, self.mundo.margenes)
+        self.controles.dibujar()
 
     # --- Llamadas de la cáscara ---
 
@@ -119,18 +139,17 @@ class Aplicacion:
         if self.partida is None:
             return
         self.guardar()
-        if not self.paneles.abierto and self.partida.estado == 'jugando':
+        if not self.en_grupo and not self.paneles.abierto and self.partida.estado == 'jugando':
             self.paneles.abrir('pausa')
 
     def redimensionar(self):
         # Se mide el lienzo y no la ventana: en iOS innerHeight puede llegar atrasado al girar.
         ancho, alto = self.lienzo.clientWidth, self.lienzo.clientHeight
-        densidad = min(ventana.devicePixelRatio, DENSIDAD_MAXIMA)
-        self.densidad = densidad
-        self.controles.redimensionar(densidad)
+        self.ancho, self.alto = ancho, alto
+        self.controles.soltar()
         self._soltar_accion()
-        self.mundo.redimensionar(int(ancho * densidad), int(alto * densidad))
-        self.mundo.margenes = self.hud.margenes(densidad)
+        self.mundo.redimensionar(ancho, alto)
+        self.mundo.margenes = self.hud.margenes()
         self.quieto = False
 
     # --- Partida ---
@@ -148,7 +167,9 @@ class Aplicacion:
 
     def guardar(self):
         self.guardado_en = self.ahora
-        if self.partida and self.partida.estado != 'libre':
+        if self.en_grupo:
+            self.linea.guardar()
+        elif self.partida and self.partida.estado != 'libre':
             guardado.guardar_partida(self.partida.a_dict())
 
     def _usar_partida(self, partida):
@@ -157,6 +178,7 @@ class Aplicacion:
         self.final_en = 0.0
         self.guardado_en = self.ahora
         self.mundo.usar_partida(partida)
+        self.apodos.vaciar()
         self.avisos.vaciar()
         gc.collect()
 
@@ -178,23 +200,48 @@ class Aplicacion:
         objetivo = self.partida.objetivo()
         self.mundo.objetivo = objetivo
         self.hud.actualizar(self.partida, objetivo)
-        self.mundo.margenes = self.hud.margenes(self.densidad)
+        self.mundo.margenes = self.hud.margenes()
+
+    def soltar_partida(self):
+        self.partida = None
+        self.mundo.partida = None
+        self.hud.mostrar(False)
+        self.apodos.vaciar()
+        self.avisos.vaciar()
 
     def ir_al_titulo(self):
         if self.partida:
             self.guardar()
-        self.partida = None
-        self.mundo.partida = None
-        self.hud.mostrar(False)
-        self.avisos.vaciar()
+        self.soltar_partida()
         self._leer_guardada()
         self.paneles.abrir('titulo')
 
     def amanecer(self):
         self.partida.continuar()
-        self.mundo.camara.lista = False
+        self.mundo.soltar_camara()
         self.atender_eventos()
         self.guardar()
+        self.paneles.cerrar()
+
+    # --- En grupo ---
+
+    @property
+    def en_grupo(self) -> bool:
+        return self.linea is not None and self.linea.partida is not None
+
+    def usar_sala(self, orden: str):
+        if self.linea is None:
+            from juego.ui.en_linea import EnLinea       # quien juega solo no la carga
+            self.linea = EnLinea(self)
+        if orden == 'abrir':
+            self.linea.abrir()
+        else:
+            self.linea.pulsar(orden)
+
+    def recibir_partida(self, partida):
+        """Empieza, o se retoma, una partida en grupo."""
+        self._usar_partida(partida)
+        self._mostrar_juego()
         self.paneles.cerrar()
 
     def _abrir_final(self):
@@ -277,7 +324,7 @@ class Aplicacion:
             self._soltar_accion()
 
     def _usar_boton(self, nombre: str, boton, dedo):
-        if self.partida is None or self.paneles.abierto or self.partida.estado != 'jugando':
+        if self.partida is None or self.paneles.abierto or not (self.en_grupo or self.partida.estado == 'jugando'):
             return
         if nombre != 'accion':
             self.sonido.tocar('boton')
@@ -319,11 +366,13 @@ class Aplicacion:
         """Toque corto en el mundo: si cae sobre algo que se puede usar, lo usa."""
         if self.partida is None or self.paneles.abierto:
             return
-        cx, cy = self.mundo.casilla_en(x * self.densidad, y * self.densidad)
+        elegida, menor = None, ALCANCE_TOQUE
         for accion in self.acciones:
-            if abs(accion['x'] + 0.5 - cx) < ALCANCE_TOQUE and abs(accion['y'] + 0.5 - cy) < ALCANCE_TOQUE:
-                self._hacer(accion)
-                return
+            distancia = self.mundo.lejos(accion['x'], accion['y'], x, y)
+            if distancia < menor:
+                elegida, menor = accion, distancia
+        if elegida:
+            self._hacer(elegida)
 
     def _al_teclear(self, codigo: str) -> bool:
         """Teclas que no son de movimiento. Devuelve si la tecla se usó."""

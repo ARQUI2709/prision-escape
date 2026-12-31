@@ -8,15 +8,29 @@ const path = require('path');
 
 const RAIZ = path.join(__dirname, '..');
 const DIAS = 10;
+const SALTAR = 150;      // sin tarjeta de video, dibujar en 3D es lo más lento: se dibuja uno de cada tantos cuadros
 const PANTALLAS = { tunel: { width: 390, height: 844 }, malla: { width: 844, height: 390 } };
 const [cuales = 'ambas', carpeta] = process.argv.slice(2);
 const PUERTO = { ambas: 8399, tunel: 8398, malla: 8397 }[cuales];
 
 const PUENTE = `
 import js
-from math import sqrt
+from math import atan2, cos, pi, sin, sqrt
+from juego.ui.controles import IMAN, INCLINACION, SUELTA
 from tests.bot import Bot
 RADIO = 54
+
+def en_pantalla(mx, my):
+    """Al revés de controles.al_mapa: hacia dónde llevar el dedo para caminar así en el mapa. Largo 1."""
+    angulo = atan2(my, mx)
+    recto = round(angulo / (pi / 2)) * pi / 2
+    desvio = angulo - recto
+    if 0.01 < abs(desvio) < SUELTA:
+        real = IMAN + abs(desvio) / SUELTA * (SUELTA - IMAN)
+        angulo = recto + (real if desvio > 0 else -real)
+    x, y = cos(angulo) - sin(angulo), (cos(angulo) + sin(angulo)) * INCLINACION
+    largo = sqrt(x * x + y * y)
+    return x / largo, y / largo
 
 class PorPantalla:
     """Se hace pasar por Partida: lee el estado real, pero toda orden pasa por la interfaz."""
@@ -61,8 +75,9 @@ class PorPantalla:
             if not self.dedo:
                 self.dedo = True
                 js.dedo('pointerdown', 0, 0)
-            largo = (0.16 + 0.76 * min(1, fuerza)) * RADIO / fuerza
-            js.dedo('pointermove', mx * largo, my * largo)
+            largo = (0.16 + 0.76 * min(1, fuerza)) * RADIO
+            x, y = en_pantalla(mx, my)
+            js.dedo('pointermove', x * largo, y * largo)
         self.cuadros(1)
 
     def iniciar_accion(self, id_accion):
@@ -122,6 +137,7 @@ class PorPantalla:
         self.cuadros(60)
         self.tocar('[data-accion="amanecer"]')
 
+app.mundo.escena.saltar = SALTAR
 pantalla = PorPantalla(app)
 bot = Bot(pantalla, RUTA)
 
@@ -194,12 +210,14 @@ async function jugar(navegador, ruta) {
     mp.FS.writeFile('/tests/__init__.py', '');
     mp.FS.writeFile('/tests/bot.py', bot);
     mp.runPython(codigo);
-  }, { bot, codigo: PUENTE.replace('RUTA)', `'${ruta}')`) });
+  }, { bot, codigo: PUENTE.replace('RUTA)', `'${ruta}')`).replace('SALTAR', SALTAR) });
 
   let previa = '';
   let foto = 0;
   const capturar = async (nombre) => {
-    if (carpeta) await pagina.screenshot({ path: path.join(carpeta, `${ruta}-${String(foto++).padStart(2, '0')}-${nombre}.png`) });
+    if (!carpeta) return;
+    await pagina.evaluate((n) => { mp.runPython('app.mundo.escena.saltar = 0'); window.avanzar(); mp.runPython(`app.mundo.escena.saltar = ${n}`); }, SALTAR);
+    await pagina.screenshot({ path: path.join(carpeta, `${ruta}-${String(foto++).padStart(2, '0')}-${nombre}.png`) });
   };
   for (;;) {
     const [estado, dia, hora, actividad, atrapado, persecuciones, capa] =

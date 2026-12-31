@@ -1,7 +1,7 @@
 """Guardias: patrullan, miran a los lados, sospechan, corretean y buscan."""
 from math import atan2, cos, pi, sin, sqrt
 
-from juego.datos.mapa_patio4 import ANCHO, GUARDIAS
+from juego.datos.mapa_patio4 import ANCHO, GUARDIAS, JUGADORES_MAXIMOS
 from juego.nucleo.movimiento import direccion, linea_despejada, mover_en_x, mover_en_y
 from juego.nucleo.personaje import Personaje
 from juego.nucleo.reglas import (
@@ -13,6 +13,7 @@ PATRULLA = 'patrulla'
 BUSCA = 'busca'
 PERSIGUE = 'persigue'
 ESTADOS = (PATRULLA, BUSCA, PERSIGUE)
+TODOS = (1 << JUGADORES_MAXIMOS) - 1     # los bits de todos los jugadores
 
 _COSENO_VISION = cos(MEDIO_ANGULO * pi / 180)
 _CERCA2 = DISTANCIA_CERCA * DISTANCIA_CERCA
@@ -44,8 +45,9 @@ class Guardia(Personaje):
         self.estado = PATRULLA
         self.angulo = 0.0
         self.rango = RANGO_DIA
-        self.lo_ve = False
-        self.en_ronda = False           # ya revisó la celda en esta pasada
+        self.ve_a = 0                   # a qué jugadores ve: el bit i es el jugador i
+        self.objetivo = -1              # jugador que mira o persigue; -1 si a ninguno
+        self.en_ronda = 0               # de qué jugadores ya revisó la cama en esta pasada, por bits
         self.punto = 0
         self._datos = datos
         self._frente = 0.0              # hacia dónde miraba al detenerse
@@ -59,11 +61,16 @@ class Guardia(Personaje):
     def reiniciar(self):
         self.colocar(self._datos['inicio'][0] + 0.5, self._datos['inicio'][1] + 0.5)
         self.estado = PATRULLA
-        self.lo_ve = self.en_ronda = False
+        self.ve_a = self.en_ronda = 0
+        self.objetivo = -1
         self.punto = 0
         self._pausa = self._curiosidad = 0.0
 
     # --- vista ---
+    @property
+    def lo_ve(self) -> bool:
+        return self.ve_a != 0
+
     def ve(self, tapa_vista, x: float, y: float) -> bool:
         dx = x - self.x
         dy = y - self.y
@@ -127,6 +134,7 @@ class Guardia(Personaje):
 
     def volver_a_patrullar(self):
         self.estado = PATRULLA
+        self.objetivo = -1
         self._curiosidad = 0.0
         self.soltar_ruta()
 
@@ -148,7 +156,7 @@ class Guardia(Personaje):
         self._pausa = self._curiosidad = self._atascado = self._rodeo = 0.0
         self.soltar_ruta()
 
-    def perseguir(self, dt: float, x: float, y: float, mapa, rutas):
+    def perseguir(self, dt: float, x: float, y: float, a_la_vista: bool, mapa, campo):
         """Corre a (x, y): derecho si lo ve con camino libre; si no, por el campo de rutas."""
         if self._reaccion > 0:
             self._reaccion -= dt
@@ -156,10 +164,9 @@ class Guardia(Personaje):
             return
         distancia = VELOCIDAD_PERSECUCION * dt
         self._rodeo -= dt
-        if self.lo_ve and self._rodeo <= 0 and linea_despejada(mapa.estorba_guardias, self.x, self.y, x, y):
+        if a_la_vista and self._rodeo <= 0 and linea_despejada(mapa.estorba_guardias, self.x, self.y, x, y):
             self._correr_derecho(dt, x, y, distancia, mapa.paso_guardias)
             return
-        campo = rutas.campo_persecucion
         if campo is None:
             self._encarar(dt, x, y)
         elif self.seguir(campo, distancia):
@@ -231,7 +238,7 @@ class Guardia(Personaje):
         return {
             'x': self.x, 'y': self.y, 'dir': self.dir, 'angulo': self.angulo, 'estado': self.estado,
             'punto': self.punto, 'pausa': self._pausa, 'frente': self._frente,
-            'curiosidad': self._curiosidad, 'reaccion': self._reaccion, 'en_ronda': self.en_ronda,
+            'curiosidad': self._curiosidad, 'reaccion': self._reaccion, 'en_ronda': self.en_ronda != 0,
         }
 
     def restaurar(self, datos: dict):
@@ -245,7 +252,7 @@ class Guardia(Personaje):
         self._frente = datos['frente']
         self._curiosidad = datos['curiosidad']
         self._reaccion = datos['reaccion']
-        self.en_ronda = datos['en_ronda']
+        self.en_ronda = TODOS if datos['en_ronda'] else 0
 
 
 def crear_guardias() -> list:

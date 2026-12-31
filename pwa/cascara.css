@@ -1,12 +1,13 @@
-/* Pantalla de carga y avisos de la cáscara. El resto del diseño está en estilo.css */
+/* Pantalla de carga y avisos de la cáscara. El resto del diseño (y las tipografías) está en estilo.css */
 html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: #141a33;
-  color: #f3e6c4;
-  font-family: system-ui, -apple-system, sans-serif;
+  background: #1b2347;
+  color: #fff3d9;
+  font-family: Rubik, system-ui, -apple-system, sans-serif;
+  font-weight: 500;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
@@ -18,24 +19,48 @@ html, body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 18px;
   padding: 24px;
-  background: #141a33;
+  background: radial-gradient(circle at 50% 42%, #33406f, #1b2347 65%);
   text-align: center;
 }
-#carga[hidden], #actualizar[hidden], #carga-boton[hidden] { display: none; }
+#carga[hidden], #actualizar[hidden], #carga-boton[hidden], #carga-barra[hidden] { display: none; }
 #carga p { margin: 0; max-width: 34ch; line-height: 1.45; }
-#carga-titulo { font-size: 26px; font-weight: 700; color: #e0a52e; }
-#carga-barra { width: min(240px, 60vw); height: 10px; border: 2px solid #f3e6c4; padding: 2px; box-sizing: content-box; }
-#carga-avance { display: block; width: 0; height: 100%; background: #e0a52e; }
-#carga-boton, #actualizar {
-  min-height: 44px;
-  padding: 10px 20px;
-  border: 2px solid #1d1b26;
-  background: #e0a52e;
-  color: #1d1b26;
-  font: 700 16px system-ui, -apple-system, sans-serif;
+#carga #carga-titulo {
+  max-width: 9ch;
+  font: 400 34px/1 Bungee, 'Arial Black', sans-serif;
+  color: #f0b43c;
+  text-shadow: 0 1px 0 #cb8222, 0 2px 0 #a96517, 0 3px 0 #8f5212, 0 4px 0 #6d3c10, 0 9px 16px rgba(12, 6, 30, .5);
+  transform: rotate(-3deg);
 }
+/* La luz avanza detrás de los barrotes */
+#carga-barra {
+  position: relative;
+  width: min(248px, 64vw);
+  height: 34px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #11152c;
+  box-shadow: inset 0 3px 8px rgba(0, 0, 0, .55), 0 0 0 5px #6b7284, 0 5px 0 5px #40465a, 0 14px 20px rgba(8, 6, 22, .5);
+}
+#carga-avance { display: block; width: 0; height: 100%; background: linear-gradient(#ffe08a, #f0b43c); transition: width .25s; }
+#carga-barra::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0000 13px, #5b6275 13px, #b9c1cd 16px, #7d8596 20px, #4c5265 22px) 0 0 / 28.2px 100%;
+}
+#carga-boton, #actualizar {
+  min-height: 48px;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(#fbd06a, #f0b43c 55%);
+  box-shadow: 0 5px 0 #b3741a, 0 10px 16px rgba(10, 6, 26, .45);
+  color: #2a2733;
+  font: 700 16px/1.2 Rubik, system-ui, -apple-system, sans-serif;
+}
+#carga-boton:active, #actualizar:active { box-shadow: 0 1px 0 #b3741a; translate: 0 4px; }
 #actualizar {
   position: fixed;
   z-index: 90;

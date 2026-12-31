@@ -4,6 +4,7 @@ import json
 import js
 
 CLAVE_PARTIDA = 'fuga-patio-4'
+CLAVE_GRUPO = 'fuga-patio-4-grupo'       # la última que se creó en línea desde este teléfono
 CLAVE_RECORD = 'fuga-patio-4-record'
 CLAVE_AJUSTES = 'fuga-patio-4-ajustes'
 
@@ -30,19 +31,19 @@ def _leer_dict(clave: str) -> dict:
     return datos if isinstance(datos, dict) else {}
 
 
-def leer_partida():
-    datos = _leer_json(CLAVE_PARTIDA)
+def leer_partida(clave: str = CLAVE_PARTIDA):
+    datos = _leer_json(clave)
     if datos is not None and not isinstance(datos, dict):
         raise ValueError('la partida guardada no es un diccionario')
     return datos
 
 
-def guardar_partida(datos: dict) -> bool:
-    return _escribir(CLAVE_PARTIDA, json.dumps(datos)) is True
+def guardar_partida(datos: dict, clave: str = CLAVE_PARTIDA) -> bool:
+    return _escribir(clave, json.dumps(datos)) is True
 
 
-def borrar_partida():
-    _borrar(CLAVE_PARTIDA)
+def borrar_partida(clave: str = CLAVE_PARTIDA):
+    _borrar(clave)
 
 
 def leer_record() -> dict:
@@ -70,6 +71,8 @@ class Ajustes:
         datos = _leer_dict(CLAVE_AJUSTES)
         self.sonido = datos.get('sonido') is not False
         self.aviso_instalar = datos.get('aviso_instalar') is not False
+        self.red_aceptada = datos.get('red_aceptada') is True       # leyó el aviso de privacidad de jugar en línea
 
     def guardar(self):
-        _escribir(CLAVE_AJUSTES, json.dumps({'sonido': self.sonido, 'aviso_instalar': self.aviso_instalar}))
+        _escribir(CLAVE_AJUSTES, json.dumps({
+            'sonido': self.sonido, 'aviso_instalar': self.aviso_instalar, 'red_aceptada': self.red_aceptada}))
