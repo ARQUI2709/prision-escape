@@ -147,7 +147,7 @@ async function arrancar() {
     avance(0.25, 'Repartiendo uniformes…');
     await copiarJuego(mp, lista);
     const listos = await modelos;
-    globalThis.crearEscena = (lienzo) => new Escena(lienzo, listos);
+    globalThis.crearEscena = (lienzo) => new Escena(lienzo, listos, (ruta) => pedir(ruta, lista.version));
     avance(0.9, 'Tocando la campana…');
     paso = 'El juego no pudo arrancar.';
     mp.runPython("import sys\nsys.path.insert(0, '/')\nfrom juego.principal import Aplicacion\napp = Aplicacion()");

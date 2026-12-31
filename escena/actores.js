@@ -166,10 +166,12 @@ function materialSilueta(color, raya) {
 }
 
 export class Reparto {
-  /** `material`: el de los personajes. Las siluetas se ven cuando un muro tapa a alguien importante. */
-  constructor(grupo, modelos, material) {
+  /** `material`: el de los personajes. `cuerpos`: los que traen texturas. Las siluetas se ven cuando un muro tapa a alguien importante. */
+  constructor(grupo, modelos, material, cuerpos) {
     this.grupo = grupo;
     this.modelos = modelos;
+    this.cuerpos = cuerpos;
+    this.pedidos = [];                  // cuerpo que está descargando cada personaje
     this.material = material;
     this.geometrias = {};
     this.raya = { value: 3 };
@@ -181,6 +183,7 @@ export class Reparto {
   vaciar() {
     for (const actor of this.actores) if (actor) this.quitar(actor);
     this.actores = [];
+    this.pedidos = [];
   }
 
   quitar(actor) {
@@ -197,17 +200,35 @@ export class Reparto {
   /** Crea o cambia al personaje `i`. `resalta`: '', 'jugador' o 'guardia'. */
   crear(i, modelo, resalta) {
     if (this.actores[i]) this.quitar(this.actores[i]);
-    const huesos = this.modelos.huesos.map(({ pivote, padre }) => {
+    this.actores[i] = this.pedidos[i] = undefined;
+    if (!this.cuerpos.tiene(modelo)) {
+      this._armar(i, modelo, resalta, { geometria: this.geometria(modelo), material: this.material, huesos: this.modelos.huesos, mano: MANO });
+    } else if (this.cuerpos.listos[modelo]) this._armar(i, modelo, resalta, this.cuerpos.listos[modelo]);
+    else this._esperar(i, modelo, resalta);
+  }
+
+  /** El personaje aparece cuando termina de bajar su cuerpo, si para entonces nadie lo cambió. */
+  _esperar(i, modelo, resalta) {
+    const pedido = this.pedidos[i] = { modelo };
+    this.cuerpos.cargar(modelo).then((cuerpo) => {
+      if (this.pedidos[i] !== pedido) return;
+      this.pedidos[i] = undefined;
+      this._armar(i, modelo, resalta, cuerpo);
+    }).catch((error) => console.error(`No se pudo cargar el cuerpo «${modelo}»`, error));
+  }
+
+  _armar(i, modelo, resalta, { geometria, material, huesos: esqueletoBase, mano }) {
+    const huesos = esqueletoBase.map(({ pivote, padre }) => {
       const hueso = new Bone();
-      const base = padre < 0 ? [0, 0, 0] : this.modelos.huesos[padre].pivote;
+      const base = padre < 0 ? [0, 0, 0] : esqueletoBase[padre].pivote;
       hueso.position.set(pivote[0] - base[0], pivote[1] - base[1], pivote[2] - base[2]);
       return hueso;
     });
-    this.modelos.huesos.forEach(({ padre }, k) => { if (padre >= 0) huesos[padre].add(huesos[k]); });
+    esqueletoBase.forEach(({ padre }, k) => { if (padre >= 0) huesos[padre].add(huesos[k]); });
     const cuerpo = new Group();
     const eje = new Group();            // gira y se acuesta; `cuerpo` solo se mueve
     cuerpo.add(eje);
-    const malla = new SkinnedMesh(this.geometria(modelo), this.material);
+    const malla = new SkinnedMesh(geometria, material);
     malla.add(huesos[0]);
     const esqueleto = new Skeleton(huesos);
     malla.bind(esqueleto);
@@ -228,8 +249,8 @@ export class Reparto {
     }
     this.grupo.add(cuerpo);
     this.actores[i] = {
-      silueta, mano: null, cuerpo, eje, huesos, esqueleto, modelo, postura: new Postura(huesos.length),
-      caderaY: huesos[0].position.y, giro: 0, meta: 0, x: 0, z: 0, paso: 0, prisa: 1, gesto: 'quieto', reloj: i * 1.7, nuevo: true,
+      silueta, mano: null, agarre: new Vector3(...mano), cuerpo, eje, huesos, esqueleto, modelo, postura: new Postura(huesos.length),
+      caderaY: huesos[0].position.y, caderaZ: huesos[0].position.z, giro: 0, meta: 0, x: 0, z: 0, paso: 0, prisa: 1, gesto: 'quieto', reloj: i * 1.7, nuevo: true,
     };
   }
 
@@ -290,13 +311,13 @@ export class Reparto {
       const { giros, y, z, acostado } = a.postura;
       for (let h = 0; h < a.huesos.length; h++) a.huesos[h].rotation.set(giros[h * 3], giros[h * 3 + 1], giros[h * 3 + 2]);
       a.huesos[0].position.y = a.caderaY + y;
-      a.huesos[0].position.z = z;
+      a.huesos[0].position.z = a.caderaZ + z;
       a.cuerpo.position.set(a.x, (a.alto || 0) + acostado * ALTO_CAMA, a.z);
       a.eje.rotation.set(-acostado * Math.PI / 2, a.giro * (1 - acostado), 0);
       a.eje.position.z = acostado * 0.95;           // al acostarse, la cabeza queda en la cabecera
       if (a.enMano) {                               // siempre de frente a la cámara, como están modelados
         a.cuerpo.updateWorldMatrix(true, true);
-        a.mano.position.copy(MANO).applyMatrix4(a.huesos[CODO_D].matrixWorld);
+        a.mano.position.copy(a.agarre).applyMatrix4(a.huesos[CODO_D].matrixWorld);
         a.mano.position.y -= 0.12;
       }
     }

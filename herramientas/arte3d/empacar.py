@@ -3,6 +3,7 @@ import gzip
 import hashlib
 import json
 import pickle
+import shutil
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from .humano import DOBLEZ, HUESOS, Figura
 from .malla import RAIZ, unir
 
 FAMILIAS = ('escenario', 'muebles', 'decoracion', 'objetos', 'presos', 'guardias', 'ayudas')
+CUERPOS = ('humano', 'preso-juego', 'guardia-juego')      # .glb con texturas; la misma lista está en escena/cuerpos.js
 ESCALA = 2048               # posiciones en enteros de 16 bits: 1/2048 de casilla, hasta ±16
 RAYOS = 40
 ALCANCE = 0.55              # hasta dónde oscurece un objeto a otro
@@ -191,6 +193,15 @@ def _sirve(familia: str) -> bool:
         return False
 
 
+def copiar_cuerpos() -> None:
+    """Lleva los cuerpos con texturas a recursos/cuerpos/ tal como están: ni se compactan ni pierden triángulos."""
+    destino = RAIZ / 'recursos' / 'cuerpos'
+    destino.mkdir(exist_ok=True)
+    for nombre in CUERPOS:
+        shutil.copyfile(Path(__file__).parent / f'{nombre}.glb', destino / f'{nombre}.glb')
+    print(f'{len(CUERPOS)} cuerpos · {sum(r.stat().st_size for r in destino.glob("*.glb")) / 1024:.0f} KB')
+
+
 def principal(parcial=False) -> None:
     """Escribe recursos/modelos.bin."""
     familias = [f for f in FAMILIAS if _sirve(f)] if parcial else FAMILIAS
@@ -198,3 +209,4 @@ def principal(parcial=False) -> None:
     peso = guardar(modelos, RAIZ / 'recursos' / 'modelos.bin')
     triangulos = sum(len(m['i']) for m in modelos.values())
     print(f'{len(modelos)} modelos · {triangulos} triángulos · {peso / 1024:.0f} KB')
+    copiar_cuerpos()

@@ -6,6 +6,7 @@ import {
 } from '../motor/three.min.js';
 import { Reparto } from './actores.js';
 import { Bloques } from './bloques.js';
+import { Cuerpos } from './cuerpos.js';
 import { crearLuces, crearMaterial, crearMaterialSombra, crearUniformes, ELEVACION, FOCOS, HACIA_CAMARA, HACIA_SOL } from './material.js';
 import { Planta } from './planta.js';
 
@@ -20,6 +21,7 @@ const RAYOS = 26;
 const MEDIO_ANGULO = 50 * Math.PI / 180;
 const ALTO_MARCA = 1.78;
 const CALIDADES = [{ puntos: 2, sombra: 2048 }, { puntos: 1.6, sombra: 1536 }, { puntos: 1.25, sombra: 1024 }, { puntos: 1, sombra: 0 }];
+const REALCE_VIVO = 0.42;               // borde claro de los personajes
 const CUADROS_MEDIDOS = 90;
 const LENTO = 1000 / 40;                // ms por cuadro: más lento que esto, baja la calidad
 
@@ -33,7 +35,8 @@ const COLOR_CONO = {
 };
 
 export class Escena {
-  constructor(lienzo, modelos) {
+  /** `pedir(ruta)`: descarga un archivo del juego. */
+  constructor(lienzo, modelos, pedir) {
     this.lienzo = lienzo;
     this.modelos = modelos;
     this.dibujo = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
@@ -44,7 +47,7 @@ export class Escena {
     this.dibujo.autoClear = false;
     this.uniformes = crearUniformes();
     this.fijo = crearMaterial(this.uniformes, { hunde: true, realce: 0.05 });
-    this.vivo = crearMaterial(this.uniformes, { realce: 0.42 });
+    this.vivo = crearMaterial(this.uniformes, { realce: REALCE_VIVO });
 
     this.escena = new Scene();
     this.fondo = new Color();
@@ -57,7 +60,8 @@ export class Escena {
     this.escena.add(this.superficie, this.subsuelo);
     const sombra = crearMaterialSombra(this.uniformes);
     this.capas = [new Bloques(this.superficie, modelos, this.fijo, sombra), new Bloques(this.subsuelo, modelos, this.fijo, sombra)];
-    this.reparto = new Reparto(this.escena, modelos, this.vivo);
+    this.cuerpos = new Cuerpos(pedir, modelos.huesos.map(({ nombre }) => nombre), this.uniformes, REALCE_VIVO);
+    this.reparto = new Reparto(this.escena, modelos, this.vivo, this.cuerpos);
     this._crearConos();
     this._crearReflectores();
 

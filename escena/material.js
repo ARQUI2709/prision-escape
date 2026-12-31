@@ -1,6 +1,6 @@
 // Luz y material de todo lo que se ve en 3D. Lo comparten el juego y el visor de modelos, para que se vean igual.
 import {
-  CanvasTexture, Color, DirectionalLight, HemisphereLight, LinearFilter, MeshDepthMaterial, MeshLambertMaterial,
+  BackSide, CanvasTexture, Color, DirectionalLight, DoubleSide, HemisphereLight, LinearFilter, MeshDepthMaterial, MeshLambertMaterial,
   NoColorSpace, RGBADepthPacking, Vector2, Vector3, Vector4,
 } from '../motor/three.min.js';
 
@@ -53,16 +53,16 @@ const HUNDIR = /* glsl */`
 const APLICAR_HUNDIR = 'transformed.y -= hunde.z * hundido(hunde.xy);';
 
 const VERTICE = /* glsl */`
+  varying vec3 vMundo;
+  varying vec3 vNormalMundo;`;
+const VERTICE_TONOS = /* glsl */`
   attribute float brillo;
   attribute float metal;
-  varying vec3 vMundo;
-  varying vec3 vNormalMundo;
   varying vec2 vDatos;`;
 
 const FRAGMENTO = /* glsl */`
   varying vec3 vMundo;
   varying vec3 vNormalMundo;
-  varying vec2 vDatos;
   uniform float uNoche;
   uniform float uLamparas;
   uniform sampler2D uMapaLuz;
@@ -73,9 +73,18 @@ const FRAGMENTO = /* glsl */`
   uniform vec3 uHaciaSol;
   uniform float uRealce;`;
 
+// De dónde salen la normal, el brillo propio, el metal y el reflejo: de los vértices o de las texturas
+const DE_VERTICES = /* glsl */`
+  vec3 nMundo = normalize(vNormalMundo);
+  float brilla = vDatos.x, metalico = vDatos.y, reflejo = vDatos.y, agudeza = 36.0;`;
+const DE_TEXTURAS = /* glsl */`
+  vec3 nMundo = inverseTransformDirection(normal, viewMatrix);
+  vec4 orm = texture2D(aoMap, vAoMapUv);
+  float pulido = 1.0 - orm.g;
+  float brilla = 0.0, metalico = orm.b, reflejo = max(orm.b, pulido * pulido), agudeza = mix(6.0, 60.0, pulido);`;
+
 const LUCES = /* glsl */`
   vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;
-  vec3 nMundo = normalize(vNormalMundo);
   vec4 mapaLuz = texture2D(uMapaLuz, (vMundo.xz - uMapaMedidas.xy) / uMapaMedidas.zw);
   outgoingLight *= mix(1.0, mapaLuz.g, 1.0 - smoothstep(0.02, 0.10, vMundo.y));
   vec3 propia = diffuseColor.rgb;
@@ -87,31 +96,40 @@ const LUCES = /* glsl */`
   }
   outgoingLight += propia * artificial;
   vec3 medio = normalize(uHaciaSol + uHaciaCamara);
-  float destello = pow(max(dot(nMundo, medio), 0.0), 36.0) * vDatos.y;
-  outgoingLight += destello * mix(0.55, 0.18, uNoche) + propia * vDatos.y * 0.10;
+  float destello = pow(max(dot(nMundo, medio), 0.0), agudeza) * reflejo;
+  outgoingLight += destello * mix(0.55, 0.18, uNoche) + propia * metalico * 0.10;
   float contorno = pow(1.0 - max(dot(nMundo, uHaciaCamara), 0.0), 3.0);
   outgoingLight += contorno * uRealce * mix(vec3(0.34, 0.33, 0.30), vec3(0.16, 0.20, 0.38), uNoche);
-  outgoingLight = mix(outgoingLight, propia * 1.25, vDatos.x * mix(0.55, 1.0, uNoche));`;
+  outgoingLight = mix(outgoingLight, propia * 1.25, brilla * mix(0.55, 1.0, uNoche));`;
 
-/** Material con color por vértice. `hunde`: baja lo que tapa al jugador. `realce`: borde claro que separa a los personajes. */
-export function crearMaterial(uniformes, { hunde = false, realce = 0.12 } = {}) {
-  const material = new MeshLambertMaterial({ vertexColors: true });
+function materialConTexturas({ color, normal, orm }) {
+  const material = new MeshLambertMaterial({ map: color, normalMap: normal, aoMap: orm, side: DoubleSide, shadowSide: BackSide });
+  material.normalScale.set(1, -1);      // el verde del mapa apunta hacia arriba de la imagen, y v crece hacia abajo
+  return material;
+}
+
+/**
+ * Material con color por vértice o, con `texturas` ({ color, normal, orm }), con imágenes.
+ * `hunde`: baja lo que tapa al jugador. `realce`: borde claro que separa a los personajes.
+ */
+export function crearMaterial(uniformes, { hunde = false, realce = 0.12, texturas = null } = {}) {
+  const material = texturas ? materialConTexturas(texturas) : new MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniformes, {
       uHaciaCamara: { value: HACIA_CAMARA }, uHaciaSol: { value: HACIA_SOL }, uRealce: { value: realce },
     });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERTICE}\n${hunde ? HUNDIR : ''}`)
-      .replace('#include <color_vertex>', '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2)); vDatos = vec2(brillo, metal);')
+      .replace('#include <common>', `#include <common>\n${VERTICE}\n${texturas ? '' : VERTICE_TONOS}\n${hunde ? HUNDIR : ''}`)
+      .replace('#include <color_vertex>', texturas ? '' : '#include <color_vertex>\n vColor.rgb = pow(vColor.rgb, vec3(2.2)); vDatos = vec2(brillo, metal);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${hunde ? APLICAR_HUNDIR : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vMundo = (modelMatrix * vec4(transformed, 1.0)).xyz;
         vNormalMundo = mat3(modelMatrix) * objectNormal;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENTO}`)
-      .replace(/vec3 outgoingLight = [^;]+;/, LUCES);
+      .replace('#include <common>', `#include <common>\n${FRAGMENTO}\n${texturas ? '' : 'varying vec2 vDatos;'}`)
+      .replace(/vec3 outgoingLight = [^;]+;/, `${texturas ? DE_TEXTURAS : DE_VERTICES}\n${LUCES}`);
   };
-  material.customProgramCacheKey = () => `patio4-${hunde}`;
+  material.customProgramCacheKey = () => `patio4-${hunde}-${Boolean(texturas)}`;
   return material;
 }
 

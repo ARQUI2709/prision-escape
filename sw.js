@@ -1,10 +1,11 @@
 // GENERADO por herramientas/empaquetar.py a partir de herramientas/sw.plantilla.js. No editar sw.js a mano.
-const VERSION = 'b688df3cff28';
+const VERSION = '2be2de9ee023';
 const ARCHIVOS = [
   "./",
   "archivos.json",
   "escena/actores.js",
   "escena/bloques.js",
+  "escena/cuerpos.js",
   "escena/escena.js",
   "escena/material.js",
   "escena/modelos.js",
@@ -74,6 +75,9 @@ const ARCHIVOS = [
   "pwa/red.js",
   "pwa/sala.css",
   "recursos/bungee-latin-400-normal.woff2",
+  "recursos/cuerpos/guardia-juego.glb",
+  "recursos/cuerpos/humano.glb",
+  "recursos/cuerpos/preso-juego.glb",
   "recursos/iconos/icono-180.png",
   "recursos/iconos/icono-192.png",
   "recursos/iconos/icono-32.png",

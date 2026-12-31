@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## 2.2.0 — sin publicar
+- Tres cuerpos base con texturas de color, normales y rugosidad: `humano`, `preso-juego` y `guardia-juego`. Ningún personaje los usa todavía.
+
 ## 2.1.0 — sin publicar
 - Presos y guardias rediseñados: uniforme caqui con naranja para todos los presos, camuflado azul con gorra para los guardias, y rostros y detalles pintados.
 - Los personajes doblan codos y rodillas; todas las animaciones se rehicieron para usarlos.

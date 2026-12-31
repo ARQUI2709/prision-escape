@@ -2,7 +2,7 @@
 
 El juego se ve en **3D isométrico**: modelos de verdad, con luz, sombras y noche. Los modelos se escriben en Python en
 `herramientas/arte3d/` (un archivo por familia), se compactan en `recursos/modelos.bin` y los dibuja `escena/` con three.js.
-No hay texturas: todo es forma + color por vértice.
+Todo es forma + color por vértice, sin texturas, salvo los tres [cuerpos base](#cuerpos-base-con-texturas).
 
 ```
 herramientas/arte3d/malla.py      primitivas y transformaciones (léelo entero antes de modelar)
@@ -53,7 +53,7 @@ modelo. Cárcel latinoamericana vivida, no estéril: pintura crema con zócalo v
 | Muebles, decoración pequeña | 1500 |
 | Decoración grande (bus, casa, torre) | 3500 |
 | Objetos | 1500 |
-| Personajes | 7000 |
+| Personajes | 7000 (no aplica a los cuerpos base con texturas) |
 
 ## Cómo revisar
 ```bash
@@ -117,3 +117,16 @@ Presos y guardias devuelven una `Figura` de `humano.py`: mismas medidas y pivote
 - **Codos y rodillas.** El brazo y la pierna se modelan enteros; `escena/modelos.js` reparte sus vértices según `DOBLEZ`. Cerca de la
   articulación hacen falta varios anillos (cada 0.025 a 0.04) para que doble en curva.
 - El pelo se modela a la medida de `CABEZA`; `uniforme` lo angosta junto con la cabeza.
+
+## Cuerpos base con texturas
+`humano` (12.094 triángulos), `preso-juego` (12.691) y `guardia-juego` (14.815) vienen hechos en Blender: `herramientas/arte3d/*.glb`.
+Son cuerpos sin rostro ni pelo, y todavía ningún personaje del juego los usa.
+- **Se usan tal como vienen.** `generar_modelos.py --cuerpos` los copia a `recursos/cuerpos/` sin tocarlos: no se pasan a color por vértice
+  ni se les quitan triángulos.
+- **El esqueleto manda desde el archivo.** Los tres comparten pivotes, que no son los de `humano.py`. `escena/cuerpos.js` los lee del GLB y
+  relaciona los huesos por nombre, porque vienen en otro orden. Los nombres deben ser los de `HUESOS`.
+- **Texturas:** color (2048), normales (1024) y una tercera con oclusión en rojo, rugosidad en verde y metal en azul (1024). Reciben la misma
+  luz, noche y sombras que los demás.
+- **Usarlos:** `escena.crearActor(i, 'preso-juego', '')`. Cada cuerpo se descarga la primera vez que se pide y el personaje aparece al llegar.
+- **Agregar otro:** el `.glb` en `herramientas/arte3d/` y su nombre en `CUERPOS`, en `empacar.py` y en `escena/cuerpos.js`. Se revisa con
+  `node herramientas/probar_cuerpos.mjs`.

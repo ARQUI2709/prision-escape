@@ -1,6 +1,6 @@
 # Fuga del Patio 4 — Plan de desarrollo
 
-Estado: v2 en nivel 10/11 · falta probar en teléfonos reales y publicar · Última actualización: 2026-12-30
+Estado: v2 en nivel 10/11 · falta probar en teléfonos reales y publicar · Última actualización: 2026-12-31
 
 ## 1. Misión
 - **Problema:** tener un juego de fuga con estrategia y planeación que se pueda jugar en el iPhone en ratos cortos, sin instalar nada desde una tienda.
@@ -83,7 +83,7 @@ Detalle completo y contrato entre capas en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 - **Por qué MicroPython y no Pyodide:** medido en navegador con la CPU frenada 4×, arranca en 0,1 s contra 6,4 s y pesa 0,23 MB contra 6,3 MB.
 - **Despliegue:** GitHub Pages desde la rama `main`, carpeta raíz. Gratis para repositorios públicos.
 - **Datos:** la partida vive en `localStorage` de cada teléfono; la de grupo, aparte, en el de quien creó la sala. No hay servidor propio ni credenciales.
-- **Límites:** GitHub Pages permite 1 GB por sitio y 100 GB de tráfico al mes; el juego pesa 4,4 MB (3,4 MB comprimido), casi la mitad en modelos 3D.
+- **Límites:** GitHub Pages permite 1 GB por sitio y 100 GB de tráfico al mes; el juego pesa 9,3 MB; la mitad (4,7 MB) son los tres cuerpos base con texturas.
 
 ## 5. Modelo de datos
 | Entidad | Campos principales | Dónde |
@@ -129,7 +129,7 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 
 ## 11. Entrega y mantenimiento
 - **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
-- **Versión:** 2.1.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
+- **Versión:** 2.2.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
 - **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
 - **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython, three.js, PeerJS y las tipografías están copiados en el repositorio. Lo único que depende de un tercero es encontrarse en grupo: si el servicio público de PeerJS cambia o cierra, ese modo deja de funcionar y el de un jugador sigue igual.
 
@@ -154,3 +154,4 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - 2026-12-30 — Presos y guardias con el cuerpo y los uniformes de una imagen de referencia — pedido expreso: caqui con naranja igual para todos los presos y jugadores, camuflado azul con gorra para los guardias.
 - 2026-12-30 — Rostros y detalles de la ropa pintados sobre el cuerpo — en relieve se veían extraños.
 - 2026-12-30 — Codos y rodillas articulados — las animaciones se veían robóticas. El límite por personaje sube de 5000 a 7000 triángulos.
+- 2026-12-31 — Tres cuerpos base en GLB con texturas y sin límite de triángulos — pedido expreso; los personajes actuales siguen con color por vértice. Los pivotes salen del archivo, no de `humano.py`.

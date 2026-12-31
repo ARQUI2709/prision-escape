@@ -63,10 +63,19 @@ def tomar(x, y, minuto, codigo):
     for (const toma of tomas) {
       const [nombre, x, y, minuto, ancho = 390, alto = 844, codigo = 'pass'] = toma.split('|');
       await pagina.setViewportSize({ width: Number(ancho), height: Number(alto) });
-      const ms = await pagina.evaluate(({ x, y, minuto, codigo }) => {
-        const t = performance.now();
+      const ms = await pagina.evaluate(async ({ x, y, minuto, codigo }) => {
+        const { cuerpos } = mp.globals.get('app').mundo.escena;
+        const listos = Object.keys(cuerpos.listos).length;
+        let t = performance.now();
         mp.globals.get('tomar')(x, y, minuto, codigo);
-        return performance.now() - t;
+        let ms = performance.now() - t;
+        await Promise.all(Object.values(cuerpos.enCamino));
+        if (Object.keys(cuerpos.listos).length > listos) {      // estrena un cuerpo con texturas: se repite, ya descargado
+          t = performance.now();
+          mp.globals.get('tomar')(x, y, minuto, codigo);
+          ms = performance.now() - t;
+        }
+        return ms;
       }, { x: Number(x), y: Number(y), minuto: Number(minuto), codigo });
       await pagina.screenshot({ path: path.join(carpeta, `${nombre}.png`) });
       console.log(nombre, Math.round(ms), 'ms');

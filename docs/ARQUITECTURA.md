@@ -137,7 +137,7 @@ p.plan() -> [{'ruta':'tunel','nombre':str,'pasos':[{'texto','hecho'}]}, {'ruta':
 | Puntaje | `max(100, 2000 - 150 * (dias - 1) - 200 * atrapado)` |
 
 ## Escena 3D
-Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.md`](ARTE3D.md)) y `herramientas/generar_modelos.py` los empaca en `recursos/modelos.bin`: vértices de 16 bits, normal, color, brillo propio y metal, comprimidos con gzip. No hay texturas: el color va en cada vértice, con la sombra de contacto ya calculada.
+Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.md`](ARTE3D.md)) y `herramientas/generar_modelos.py` los empaca en `recursos/modelos.bin`: vértices de 16 bits, normal, color, brillo propio y metal, comprimidos con gzip. El color va en cada vértice, con la sombra de contacto ya calculada. Solo tienen texturas los cuerpos base de `recursos/cuerpos/`.
 
 | Pieza | Qué hace |
 |---|---|
@@ -145,7 +145,8 @@ Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.
 | `juego/ui/mundo.py` | En cada cuadro le cuenta a la escena dónde está cada quien, qué gesto hace, con qué luz y qué marcas lleva |
 | `escena/escena.js` | Cámara, luces, conos de visión, reflectores, ayudas y calidad. Es la única puerta: `juego/ui` no usa three.js directamente |
 | `escena/bloques.js` | Funde las piezas fijas en bloques de 8×8 casillas: el mapa entero son unas pocas llamadas de dibujo |
-| `escena/actores.js` | Personajes con 7 huesos y poses calculadas (caminar, cavar, comer, dormir, correr…), herramienta en la mano y silueta detrás de los muros |
+| `escena/cuerpos.js` | Lee los cuerpos base con texturas (GLB): huesos por nombre, pivotes del archivo, color, normales y rugosidad |
+| `escena/actores.js` | Personajes con 11 huesos y poses calculadas (caminar, cavar, comer, dormir, correr…), herramienta en la mano y silueta detrás de los muros |
 | `escena/planta.js` | Lo que se calcula sobre la cuadrícula: hasta dónde llega la vista y el mapa de luz de las lámparas |
 | `escena/material.js` | Luz y sombreado, compartidos con el visor de modelos |
 
