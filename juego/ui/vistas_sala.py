@@ -5,12 +5,9 @@ Los botones llevan data-accion="sala:<orden>". Qué panel toca y qué hace cada 
 from juego.ui.iconos import ICONOS
 from juego.ui.navegador import escapar, por_id, ventana
 from juego.ui.red import JUGADORES, LARGO_CODIGO, LARGO_NOMBRE, limpiar_codigo
-from juego.ui.vistas import _boton, _hoja
+from juego.ui.vistas import CAMPO, _boton, _hoja
 
 MARCA_ENLACE = '#sala='         # va después de #: el navegador no se lo manda a ningún servidor
-# Lo que se escribe aquí no debe llegar al juego (la P abre la pausa). Al cerrar el teclado, iOS deja la página corrida.
-CAMPO = ('type="text" autocomplete="off" autocorrect="off" spellcheck="false" onkeydown="event.stopPropagation()" '
-         'onblur="window.scrollTo(0, 0)"')
 
 
 def _alerta(texto: str) -> str:
@@ -21,7 +18,7 @@ def aviso() -> str:
     cuerpo = ('<div class="columna letra-menuda"><p>Para encontrarse, los teléfonos usan <b>PeerJS</b>, un servicio público '
               'y gratuito. Ese servicio y los demás jugadores pueden ver tu <b>dirección IP</b>.</p>'
               '<ul><li>Si los teléfonos no logran conectarse directo, la partida pasa cifrada por los servidores de PeerJS.</li>'
-              '<li>Tu nombre solo lo ven los de la sala, y no se guarda.</li>'
+              '<li>Tu apodo y tu rostro solo los ven los de la sala. Se guardan en tu teléfono y en ningún otro.</li>'
               '<li>Nada se conecta hasta que crees una sala o entres a una.</li></ul></div>'
               '<div class="columna botonera">' + _boton('Entendido, sigamos', 'sala:aceptar', 'fuerte')
               + _boton('Mejor juego solo', 'sala:volver') + '</div>')
@@ -107,6 +104,7 @@ class PasosSala:
         self.sala = sala
         self.ajustes = ajustes      # usa `red_aceptada`: si la persona ya leyó el aviso de privacidad
         self.nombre = ''
+        self.rostro = None          # el que hizo la persona de este teléfono, si hizo. Lo pone quien integra
         self.codigo = codigo_del_enlace()
         self.error_nombre = ''
         self.error_codigo = ''
@@ -158,14 +156,17 @@ class PasosSala:
         self.codigo = limpiar_codigo(_escrito('sala-codigo'))
         if not self.nombre:
             self.error_nombre = 'Ponte un apodo, aunque sea falso.'
+        elif self.nombre != self.ajustes.apodo:     # con el mismo se recupera lo propio al retomar una partida
+            self.ajustes.apodo = self.nombre
+            self.ajustes.guardar()
         return bool(self.nombre)
 
     def _al_crear(self):
         if self._leer_campos():
-            self.sala.crear(self.nombre)
+            self.sala.crear(self.nombre, self.rostro)
 
     def _al_entrar(self):
-        if self._leer_campos() and not self.sala.unirse(self.codigo, self.nombre):
+        if self._leer_campos() and not self.sala.unirse(self.codigo, self.nombre, self.rostro):
             self.error_codigo = f'El código tiene {LARGO_CODIGO} letras y ahí no están todas.'
 
     def _al_empezar(self):

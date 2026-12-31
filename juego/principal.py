@@ -7,6 +7,7 @@ from juego.ui import guardado
 from juego.ui.apodos import Apodos
 from juego.ui.controles import Controles
 from juego.ui.hud import HTML, Avisos, Hud
+from juego.ui.personalizar import Personalizar
 from juego.ui.mundo import Mundo
 from juego.ui.navegador import es_instalable_en_ios, por_id, semilla_nueva, ventana
 from juego.ui.paneles import OBLIGATORIOS, Paneles
@@ -48,11 +49,13 @@ class Aplicacion:
         self.quieto = False         # el mundo ya está dibujado detrás del panel
         self.sonido = Sonido(self.ajustes.sonido)
         self.mundo = Mundo(self.lienzo)
+        self.mundo.mi_rostro = guardado.leer_rostro()
         self.apodos = Apodos(interfaz, self.mundo.escena)
         self.hud = Hud()
         self.avisos = Avisos()
         self.controles = Controles(self.lienzo, self._al_tocar_mundo, self._al_teclear)
         self.paneles = Paneles(self)
+        self.personalizar = Personalizar(self)
         interfaz.addEventListener('pointerdown', self._al_bajar_dedo)
         interfaz.addEventListener('click', self._al_pulsar)
         ventana.addEventListener('pointerup', self._al_subir_dedo)
@@ -77,6 +80,8 @@ class Aplicacion:
         if self.linea:
             self.linea.atender(dt)
         if self.partida is None:
+            if self.paneles.abierto == 'rostro':
+                self.personalizar.dibujar(dt)
             return
         if self.en_grupo:
             self._avanzar(dt)
@@ -150,6 +155,7 @@ class Aplicacion:
         self._soltar_accion()
         self.mundo.redimensionar(ancho, alto)
         self.mundo.margenes = self.hud.margenes()
+        self.personalizar.recuadro = None
         self.quieto = False
 
     # --- Partida ---

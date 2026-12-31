@@ -12,12 +12,14 @@ from juego.nucleo.rutas import Rutas
 from juego.nucleo.rutina import Rutina
 from juego.nucleo.tunel import Tunel
 
+SEMILLAS_ROSTROS = 1000000
 CON_SEGUNDA_LITERA = 3          # desde cuántos jugadores hace falta
 
 
 class Carcel:
     def __init__(self, semilla: int = 1):
         self.azar = Azar(semilla)
+        self.semilla_rostros = semilla % SEMILLAS_ROSTROS     # de aquí salen las caras de presos y guardias
         self.dia = 1
         self.segundos = 0.0             # los que lleva andando esta partida desde que se abrió
         self.rutina = Rutina()

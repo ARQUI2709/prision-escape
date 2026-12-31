@@ -14,6 +14,7 @@ html, body {
 #carga {
   position: fixed;
   inset: 0;
+  height: var(--alto, 100%);
   z-index: 100;
   display: flex;
   flex-direction: column;
@@ -65,7 +66,7 @@ html, body {
   position: fixed;
   z-index: 90;
   left: 50%;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(var(--arriba, env(safe-area-inset-top)) + 12px);
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 32px);

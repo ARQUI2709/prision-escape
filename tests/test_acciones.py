@@ -242,16 +242,24 @@ def test_hablar_solo_de_cerca():
         assert (accion(p, 'hablar') is not None) == puede
 
 
-def test_dona_chela_solo_esta_en_patio_y_libre():
+def test_chucho_atiende_la_chaza_en_patio_y_libre():
     p = nueva()
     poner(p, (37, 30), ARRIBA)
-    assert accion(p, 'hablar') is None and accion(p, 'comprar')['bloqueo']
+    assert accion(p, 'hablar') is None and accion(p, 'comprar')['bloqueo'] == 'Vuelve en patio o tiempo libre'
     for minuto in (810, 990):
         poner_hora(p, minuto)
         for preso in p.presos:
             preso.colocar(7.5, 9.5)
-        assert p.iniciar_accion('hablar') and tipos(p, 'dialogo')[0][0] == 'Doña Chela'
+        p.pesos = 100
+        assert accion(p, 'comprar')['bloqueo'] == 'Chucho ya viene' and not p.comprar(0)
+        for _ in range(1200):                   # 60 s
+            p.actualizar(CUADRO, 0, 0)
+            if not accion(p, 'comprar')['bloqueo']:
+                break
+        p.tomar_eventos()
+        assert p.iniciar_accion('hablar') and tipos(p, 'dialogo')[0][0] == 'Chucho'
         assert p.iniciar_accion('comprar') and ('abrir', 'tienda') in p.tomar_eventos()
+        assert p.comprar(0)
 
 
 # --- puertas y malla ---

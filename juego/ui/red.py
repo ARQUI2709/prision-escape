@@ -4,16 +4,19 @@ La lógica no conoce el navegador: recibe un transporte que lleva y trae textos 
 en las pruebas). Nada de lo que llega es de fiar: lo que no sirve se descarta en silencio.
 
 Mensajes: listas JSON con el tipo primero. Los rápidos pueden perderse o desordenarse; los demás llegan todos y en orden.
-  invitado → anfitrión   ['hola', versión, nombre, ficha]   ['p', pedido]   rápido: ['m', n, mx, my]
-  anfitrión → invitado   ['hola', i, jugando]   ['sala', [[i, nombre, listo], …]]
+  invitado → anfitrión   ['hola', versión, nombre, ficha, rostro]   ['p', pedido]   rápido: ['m', n, mx, my]
+  anfitrión → invitado   ['hola', i, jugando]   ['sala', [[i, nombre, listo, rostro], …]]
                          ['c', n, foto completa]   rápido: ['f', n, foto ligera]
   los dos                ['s'] sigo aquí, si no hubo nada más que decir en un segundo
 
+`rostro` son los números que eligió cada quien, o null si no ha hecho el suyo: entonces sale de la semilla de la partida.
 `n` es un número que solo crece: con él se descarta lo que llega tarde. Las novedades de una foto ligera perdida no se
 reponen aquí: juego/nucleo/fotos.py las repite en las siguientes.
 """
 import json
 from math import sqrt
+
+from juego.nucleo.rostros import es_valido
 
 JUGADORES = 4
 LETRAS = 'BCDFGHJKMPRSTXYZ'     # sin vocales (no forman palabras) ni las que se confunden al dictarlas; son 16
@@ -103,6 +106,11 @@ def nombre_unico(nombre: str, otros: list) -> str:
     return unico
 
 
+def limpiar_rostro(rostro):
+    """None si no sirve: esa persona sale con uno al azar."""
+    return rostro if es_valido(rostro) else None
+
+
 def leer_mensaje(texto: str):
     """La lista que trae el mensaje, con un texto de primero; None si no sirve."""
     try:
@@ -141,8 +149,9 @@ def _leer_vector(mx: int, my: int) -> tuple:
 class _Puesto:
     """Lo que el anfitrión sabe de cada jugador."""
 
-    def __init__(self, i: int, nombre: str, ficha: str = ''):
+    def __init__(self, i: int, nombre: str, ficha: str = '', rostro=None):
         self.i = i
+        self.rostro = rostro
         self.nombre = nombre
         self.ficha = ficha          # secreto con el que recupera el puesto
         self.conexion = 0           # 0: caído
@@ -168,9 +177,9 @@ class _Puesto:
 
 
 class _Anfitrion:
-    def __init__(self, sala, nombre: str):
+    def __init__(self, sala, nombre: str, rostro):
         self.sala = sala
-        self.puestos = [_Puesto(0, nombre)]
+        self.puestos = [_Puesto(0, nombre, '', rostro)]
         self.nuevas = {}            # conexiones que todavía no saludan: cuándo llegaron
         self.intentos = 0
         self.total = 1              # jugadores que ha tenido la partida, para el largo de mandos()
@@ -242,7 +251,7 @@ class _Anfitrion:
 
     def _saludar(self, conexion: int, mensaje: list):
         del self.nuevas[conexion]
-        bueno = len(mensaje) == 4 and all([isinstance(dato, str) for dato in mensaje]) and 8 <= len(mensaje[3]) <= 64
+        bueno = len(mensaje) == 5 and all([isinstance(dato, str) for dato in mensaje[:4]]) and 8 <= len(mensaje[3]) <= 64
         if not bueno or mensaje[1] != self.sala.transporte.version():
             self.sala.transporte.sacar(conexion, 'version')
             return
@@ -250,6 +259,7 @@ class _Anfitrion:
         if puesto is None:
             self.sala.transporte.sacar(conexion, 'llena')
             return
+        puesto.rostro = limpiar_rostro(mensaje[4])
         puesto.sentar(conexion, self.sala.reloj)
         self._recibir(puesto)
         self._publicar()
@@ -305,7 +315,7 @@ class _Anfitrion:
 
     def _publicar(self):
         """Cuenta a todos quién está."""
-        lista = sorted([[p.i, p.nombre, p.i == 0 or p.conexion > 0] for p in self.puestos])
+        lista = sorted([[p.i, p.nombre, p.i == 0 or p.conexion > 0, p.rostro] for p in self.puestos], key=lambda uno: uno[0])
         self.sala.poner_jugadores(lista)
         for puesto in self.puestos[1:]:
             self._decir(puesto, ['sala', lista])
@@ -398,9 +408,10 @@ class _Anfitrion:
 # --- Invitado ---
 
 class _Invitado:
-    def __init__(self, sala, nombre: str):
+    def __init__(self, sala, nombre: str, rostro):
         self.sala = sala
         self.nombre = nombre
+        self.rostro = rostro
         self.fase = 'pausa'         # 'llamando', 'saludando', 'dentro', 'pausa' (antes de volver a llamar)
         self.desde = 0.0            # cuándo empezó la fase; en 'pausa', cuándo termina
         self.conexion = 0
@@ -434,7 +445,7 @@ class _Invitado:
             self.foto_n = -1
             self._pasar_a('saludando')
             transporte = self.sala.transporte
-            self._decir(['hola', transporte.version(), self.nombre, transporte.ficha()])
+            self._decir(['hola', transporte.version(), self.nombre, transporte.ficha(), self.rostro])
         elif suceso == 'falla':
             self._no_se_pudo(dato)
         elif suceso == 'salio' and conexion == self.conexion:
@@ -478,10 +489,10 @@ class _Invitado:
         if not isinstance(lista, list) or not 1 <= len(lista) <= JUGADORES:
             return
         for uno in lista:
-            if not (isinstance(uno, list) and len(uno) == 3 and es_entero(uno[0], 0, 63)
+            if not (isinstance(uno, list) and len(uno) == 4 and es_entero(uno[0], 0, 63)
                     and isinstance(uno[1], str) and isinstance(uno[2], bool)):
                 return
-        self.sala.poner_jugadores([[i, limpiar_nombre(nombre), listo] for i, nombre, listo in lista])
+        self.sala.poner_jugadores([[i, limpiar_nombre(nombre), listo, limpiar_rostro(rostro)] for i, nombre, listo, rostro in lista])
 
     def _leer_foto(self, completa: bool, n: int, foto):
         if n <= self.foto_n or not isinstance(foto, dict) or (self.falta_completa and not completa):
@@ -604,26 +615,26 @@ class Sala:
         self.yo = 0
         self.jugando = False
         self.buscable = True        # False: quien quiera entrar no puede encontrar la sala por ahora
-        self.jugadores = []         # [{'i', 'nombre', 'listo'}]; `listo` es False mientras está caído
+        self.jugadores = []         # [{'i', 'nombre', 'listo', 'rostro'}]; `listo` es False mientras está caído
         self._avisos = []
         self._rol = None
         self._por_arrancar = False
 
     # --- Abrir y cerrar ---
 
-    def crear(self, nombre: str):
+    def crear(self, nombre: str, rostro=None):
         self.salir()
         self.es_anfitrion = True
-        self._preparar(_Anfitrion(self, limpiar_nombre(nombre)), 'creando')
+        self._preparar(_Anfitrion(self, limpiar_nombre(nombre), rostro), 'creando')
 
-    def unirse(self, codigo: str, nombre: str) -> bool:
+    def unirse(self, codigo: str, nombre: str, rostro=None) -> bool:
         """False si al código le faltan letras."""
         self.salir()
         codigo = limpiar_codigo(codigo)
         if len(codigo) < LARGO_CODIGO:
             return False
         self.codigo = codigo
-        self._preparar(_Invitado(self, limpiar_nombre(nombre)), 'uniendo')
+        self._preparar(_Invitado(self, limpiar_nombre(nombre), rostro), 'uniendo')
         return True
 
     def _preparar(self, rol, estado: str):
@@ -689,9 +700,9 @@ class Sala:
                 rol.al_suceso(conexion, suceso, dato)
 
     def poner_jugadores(self, lista: list):
-        """Recibe [[i, nombre, listo], …]. Los nombres no se repiten dentro de la sala."""
+        """Recibe [[i, nombre, listo, rostro], …]. Los nombres no se repiten dentro de la sala."""
         antes = {jugador['nombre']: jugador['listo'] for jugador in self.jugadores}
-        self.jugadores = [{'i': i, 'nombre': nombre, 'listo': listo} for i, nombre, listo in lista]
+        self.jugadores = [{'i': i, 'nombre': nombre, 'listo': listo, 'rostro': rostro} for i, nombre, listo, rostro in lista]
         self.revision += 1
         if antes:
             self._avisar_cambios(antes)

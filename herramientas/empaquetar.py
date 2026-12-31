@@ -15,7 +15,7 @@ CARPETAS = {
     'motor': ('.js', '.wasm'),
     'escena': ('.js',),
     'juego': ('.py',),
-    'recursos': ('.png', '.webp', '.woff2', '.bin'),
+    'recursos': ('.png', '.webp', '.woff2', '.bin', '.glb'),
 }
 
 

@@ -2,6 +2,7 @@
 import json
 from math import pi, sqrt
 
+from juego.datos.mapa_patio4 import CHAZA, TENDERO
 from juego.nucleo.azar import Azar
 from juego.nucleo.partida import Partida
 from juego.nucleo.remota import PartidaRemota
@@ -43,6 +44,12 @@ def un_guardia(p, x, y, direccion, n=0):
     guardia.dir = direccion
     guardia.angulo = ANGULOS[direccion]
     return guardia
+
+
+def traer_tendero(p):
+    for preso in p.presos:
+        if preso.id == TENDERO:
+            preso.colocar(CHAZA[0] + 0.5, CHAZA[1] + 0.5)
 
 
 def correr(p, segundos, mx=0, my=0):

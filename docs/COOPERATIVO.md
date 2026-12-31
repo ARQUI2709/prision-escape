@@ -60,7 +60,11 @@ Metas: foto ligera < 1.5 KB, 12 por segundo; construirla < 1 ms en el servidor d
 
 **Privacidad.** Este modo es opcional y nada se conecta hasta que la persona lo pide. Antes de la primera conexión se le avisa: se usa el servicio
 público PeerJS para encontrarse, y ese servicio y los demás jugadores pueden ver su dirección IP. No se usan otros terceros: nada de STUN de Google.
-Los nombres se escriben en el momento, máximo 12 caracteres, y no salen de la sala.
+El apodo se escribe en «Personalizar» o al entrar a la sala, máximo 12 caracteres; queda en el teléfono de su dueño y sale ya escrito la próxima vez. Ni el apodo ni el rostro salen de la sala, y los demás teléfonos no los guardan.
+
+**Rostros.** El que hizo cada persona viaja como 14 números en el saludo (`hola`) y en la lista de la sala (`sala`), y se revisa con `es_valido`.
+Quien no ha hecho el suyo manda `null`: sale de la semilla de la partida y su puesto, así que todos lo ven igual. `Mundo` vuelve a armar al
+jugador si su rostro llega después que él o si en su puesto se sienta otra persona.
 
 ## Unión con el juego
 `juego/ui/en_linea.py` (`EnLinea`) une la sala con `Aplicacion`. Se importa la primera vez que alguien abre «Fuga en grupo»; quien juega solo no la carga.

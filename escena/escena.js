@@ -6,6 +6,7 @@ import {
 } from '../motor/three.min.js';
 import { Reparto } from './actores.js';
 import { Bloques } from './bloques.js';
+import { Espejo } from './espejo.js';
 import { crearLuces, crearMaterial, crearMaterialSombra, crearUniformes, ELEVACION, FOCOS, HACIA_CAMARA, HACIA_SOL } from './material.js';
 import { Planta } from './planta.js';
 
@@ -20,6 +21,7 @@ const RAYOS = 26;
 const MEDIO_ANGULO = 50 * Math.PI / 180;
 const ALTO_MARCA = 1.78;
 const CALIDADES = [{ puntos: 2, sombra: 2048 }, { puntos: 1.6, sombra: 1536 }, { puntos: 1.25, sombra: 1024 }, { puntos: 1, sombra: 0 }];
+const REALCE_VIVO = 0.42;               // borde claro de los personajes
 const CUADROS_MEDIDOS = 90;
 const LENTO = 1000 / 40;                // ms por cuadro: más lento que esto, baja la calidad
 
@@ -33,7 +35,7 @@ const COLOR_CONO = {
 };
 
 export class Escena {
-  constructor(lienzo, modelos) {
+  constructor(lienzo, modelos, cuerpos) {
     this.lienzo = lienzo;
     this.modelos = modelos;
     this.dibujo = new WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
@@ -44,7 +46,7 @@ export class Escena {
     this.dibujo.autoClear = false;
     this.uniformes = crearUniformes();
     this.fijo = crearMaterial(this.uniformes, { hunde: true, realce: 0.05 });
-    this.vivo = crearMaterial(this.uniformes, { realce: 0.42 });
+    this.vivo = crearMaterial(this.uniformes, { realce: REALCE_VIVO });
 
     this.escena = new Scene();
     this.fondo = new Color();
@@ -57,7 +59,9 @@ export class Escena {
     this.escena.add(this.superficie, this.subsuelo);
     const sombra = crearMaterialSombra(this.uniformes);
     this.capas = [new Bloques(this.superficie, modelos, this.fijo, sombra), new Bloques(this.subsuelo, modelos, this.fijo, sombra)];
-    this.reparto = new Reparto(this.escena, modelos, this.vivo);
+    this.cuerpos = cuerpos;
+    const vestir = (opciones) => crearMaterial(this.uniformes, { realce: REALCE_VIVO, ...opciones });
+    this.reparto = new Reparto(this.escena, modelos, this.vivo, cuerpos, vestir);
     this._crearConos();
     this._crearReflectores();
 
@@ -222,7 +226,8 @@ export class Escena {
 
   // --- Personajes ---
 
-  crearActor(i, modelo, resalta) { this.reparto.crear(i, modelo, resalta); }
+  /** `rostro`: lo que devuelve `describir` en juego/nucleo/rostros.py, o vacío. */
+  crearActor(i, modelo, resalta, rostro) { this.reparto.crear(i, modelo, resalta, rostro); }
 
   mover(i, x, y, dir, paso, moviendo, gesto, angulo) {
     this.reparto.mover(i, x, y, dir, paso, moviendo, gesto, angulo === null || angulo === undefined ? NaN : Math.PI / 2 - angulo);
@@ -440,6 +445,22 @@ export class Escena {
     const alto = this.pantalla(x, 0.9, y)[1];
     return Math.hypot(px - ax, py - Math.max(alto, Math.min(ay, py))) / this.unidad;
   }
+
+  // --- Personalizar ---
+
+  /** Pone el rostro (el texto de `describir`) en el busto; vacío, lo guarda. */
+  posar(rostro) {
+    if (rostro) this._espejo().posar(rostro);
+    else this.espejo?.vaciar();
+  }
+
+  _espejo() { return this.espejo ??= new Espejo(this.dibujo, this.modelos, this.cuerpos); }
+
+  /** Lienzo cuadrado y sin fondo con el busto de un personaje. Borra lo que se ve: después hay que volver a dibujar el juego. */
+  retrato(cuerpo, rostro) { return this._espejo().retrato(cuerpo, rostro, this); }
+
+  /** Dibuja el busto en vez del juego, centrado en ese recuadro de la pantalla. */
+  dibujarBusto(dt, giro, x, y, ancho, alto) { this.espejo.dibujar(dt, giro, x, y, ancho, alto, this); }
 
   // --- Cuadro ---
 

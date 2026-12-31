@@ -11,7 +11,7 @@ que cambia seguido y las novedades de hace un momento; la completa, todo. Son di
   a acción en curso: id, progreso × 100, x, y, ilegal (vacía si no hay)
   e eventos: número del primero, número del primero que no había ido en otra foto y los eventos [tipo, dato]
   Secciones, solo si cambiaron: bo bolso · es escondite · tu túnel · pu puertas · co cortes · ec esculcados
-  · ti tienda · no nombres · re resumen
+  · ti tienda · ro semilla de los rostros · no nombres · re resumen
 
 Las posiciones van en centésimas de casilla, cortadas y no redondeadas: así nadie cambia de casilla.
 Las señas juntan varios datos pequeños en un número, por bits.
@@ -20,6 +20,7 @@ from juego.datos.horario import FIN_DIA, HORARIO, INICIO_DIA
 from juego.datos.mapa_patio4 import ALTO, ANCHO, GUARDIAS, JUGADORES_MAXIMOS, PRESOS
 from juego.datos.objetos import CASILLAS_BOLSO, OBJETOS, PIEZAS_POR_DIA
 from juego.datos.textos import ACCIONES
+from juego.nucleo.carcel import SEMILLAS_ROSTROS
 from juego.nucleo.guardado import ESCONDITE_MAXIMO, ESTADOS_JUGADOR, leer_resumen, leer_tienda, revisar_tunel
 from juego.nucleo.guardias import ESTADOS
 from juego.nucleo.mapa import LISTA_CONTENEDORES, LISTA_PUERTAS, MALLA
@@ -189,6 +190,7 @@ _SECCIONES = (
     ('co', lambda vista: [y * ANCHO + x for x, y in vista.mapa.cortes]),
     ('ec', lambda vista: vista.mapa.lista_esculcados()),
     ('ti', lambda vista: [IDS_OBJETO.index(id_objeto) for id_objeto in vista.botin.tienda]),
+    ('ro', lambda vista: vista.carcel.semilla_rostros),
     ('no', lambda vista: [jugador.nombre for jugador in vista.carcel.jugadores]),
     ('re', lambda vista: vista.resumen),
 )
@@ -425,6 +427,10 @@ def _leer_tienda(foto: dict, _datos) -> list:
     return leer_tienda([_de_lista(IDS_OBJETO, n) for n in sub(foto, 'ti', list)])
 
 
+def _leer_rostros(foto: dict, _datos) -> int:
+    return entero(foto, 'ro', 0, SEMILLAS_ROSTROS - 1)
+
+
 def _leer_nombres(foto: dict, datos: dict) -> list:
     nombres = sub(foto, 'no', list)
     if len(nombres) != len(datos['jugadores']):
@@ -439,5 +445,5 @@ def _leer_resumen(foto: dict, datos: dict):
 _LECTORES = {
     'bo': ('bolso', _leer_bolso), 'es': ('escondite', _leer_escondite), 'tu': ('tunel', _leer_tunel),
     'pu': ('puertas', _leer_puertas), 'co': ('cortes', _leer_cortes), 'ec': ('esculcados', _leer_esculcados),
-    'ti': ('tienda', _leer_tienda), 'no': ('nombres', _leer_nombres), 're': ('resumen', _leer_resumen),
+    'ti': ('tienda', _leer_tienda), 'ro': ('rostros', _leer_rostros), 'no': ('nombres', _leer_nombres), 're': ('resumen', _leer_resumen),
 }

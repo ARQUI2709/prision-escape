@@ -4,7 +4,6 @@ from math import cos, pi, sin
 from ayudas import (
     ABAJO, ARRIBA, CUADRO, DERECHA, IZQUIERDA, abrir_hueco, cerca, correr, nueva, poner, poner_hora, tipos, un_guardia,
 )
-from juego.datos.mapa_patio4 import TENDERA
 from juego.nucleo.partida import Partida
 
 
@@ -357,5 +356,4 @@ def test_los_presos_llegan_a_su_puesto():
             x, y = preso._datos[puesto]
             assert (int(preso.x), int(preso.y)) == (x, y), (minuto, preso.id, preso.x, preso.y)
             assert not preso.moviendo
-    assert TENDERA['id'] not in [preso.id for preso in p.presos]
     assert ARRIBA == 3

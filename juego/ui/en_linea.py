@@ -22,11 +22,14 @@ class EnLinea:
         self.partida = None         # la del grupo, mientras se juega
         self.estado_visto = ''
         self.fin_visto = False
+        self.revision_vista = -1    # de la lista de la sala, para saber si cambió algún rostro
 
     # --- Entrar y salir ---
 
     def abrir(self):
         self.pasos.guardada = self._dia_guardado()
+        self.pasos.rostro = self.app.mundo.mi_rostro
+        self.pasos.nombre = self.app.ajustes.apodo
         self.app.paneles.abrir('sala')
 
     def _dia_guardado(self) -> str:
@@ -101,6 +104,9 @@ class EnLinea:
         """La sala, haya o no partida: quién entra, quién se cae y las fotos que llegaron."""
         sala, app = self.sala, self.app
         sala.actualizar(dt)
+        if sala.revision != self.revision_vista:
+            self.revision_vista = sala.revision
+            app.mundo.rostros_de_sala = {jugador['i']: jugador['rostro'] for jugador in sala.jugadores}
         for aviso in sala.tomar_avisos():
             if app.paneles.abierto != 'sala':       # ahí ya se ve en la lista
                 app.avisos.mostrar(aviso, app.ahora)

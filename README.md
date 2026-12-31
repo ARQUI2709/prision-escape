@@ -37,10 +37,12 @@ python3 herramientas/servir.py           # http://localhost:8000
 python3 -m pytest -q                     # pruebas de la lógica
 node herramientas/probar_micropython.mjs # las mismas pruebas en el motor del teléfono
 python3 herramientas/generar_modelos.py  # vuelve a armar los modelos 3D (requiere NumPy)
+node herramientas/probar_cuerpos.mjs     # revisa los cuerpos con texturas y las piezas de los rostros
+node herramientas/probar_personalizar.cjs # la pantalla «Personalizar» y los retratos (requiere Playwright)
 node herramientas/partida_en_pantalla.cjs # juega partidas completas en el navegador (requiere Playwright)
 node herramientas/probar_sala.cjs        # salas en línea, sin salir de esta máquina (requiere el paquete `peer`)
 node herramientas/partida_en_grupo.cjs   # cuatro teléfonos jugando juntos (lo mismo)
-python3 herramientas/generar_iconos.py   # retratos, portada e íconos de la app (requiere Playwright y Pillow)
+python3 herramientas/generar_iconos.py   # íconos de objetos, portada e íconos de la app (requiere Playwright y Pillow)
 python3 herramientas/empaquetar.py       # antes de publicar: versión y lista de archivos
 ```
 

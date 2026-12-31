@@ -26,8 +26,12 @@ class Servidor(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Oficina(http.server.ThreadingHTTPServer):
+    request_queue_size = 128        # el juego pide unos 90 archivos a la vez, y con los 5 de siempre rechaza algunos
+
+
 if __name__ == '__main__':
     sys.argv, puerto = sys.argv[:1], int(sys.argv[1]) if len(sys.argv) > 1 else 8000
     empaquetar.principal()
     print(f'Abre http://localhost:{puerto}')
-    http.server.ThreadingHTTPServer(('', puerto), Servidor).serve_forever()
+    Oficina(('', puerto), Servidor).serve_forever()

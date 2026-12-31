@@ -175,7 +175,7 @@ def test_cada_campo_corrupto_da_value_error_o_se_tolera():
         if clave != 'resumen':          # solo se lee al terminar una partida
             assert _dañar(d, clave, original, d) >= 9, clave
         del d[clave]
-        assert _probar(d) == 1 or clave == 'resumen', clave
+        assert _probar(d) == 1 or clave in ('resumen', 'rostros'), clave      # sin 'rostros' es una partida vieja
         d[clave] = original
     for clave in ('jugador', 'vigilancia', 'tunel', 'mazos', 'charlas'):
         for interna in list(d[clave]):

@@ -19,7 +19,7 @@ export class Modelos {
     this.lista = indice.modelos;
     this.huesos = indice.huesos;
     this.escala = 1 / indice.escala;
-    this.pos = tomar(Int16Array, indice.vertices * 4);      // x, y, z, hueso
+    this.pos = tomar(Int16Array, indice.vertices * 4);      // x, y, z y un relleno
     this.nor = tomar(Int8Array, indice.vertices * 4);       // normal, brillo
     this.col = tomar(Uint8Array, indice.vertices * 4);      // color, metal
     this.ind = tomar(Uint16Array, indice.indices);
@@ -33,27 +33,20 @@ export class Modelos {
     return m;
   }
 
+  /** Copia de los datos de un modelo, para fundirlo con otros. */
+  trozo(nombre) {
+    const { v: [v0, n], i: [i0, ni] } = this.datos(nombre);
+    const p = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) p[i * 3 + k] = this.pos[(v0 + i) * 4 + k] * this.escala;
+    return { p, nor: this.nor.slice(v0 * 4, (v0 + n) * 4), col: this.col.slice(v0 * 4, (v0 + n) * 4), ind: this.ind.slice(i0, i0 + ni) };
+  }
+
   /** Geometría de un solo modelo, con su origen en el centro de la casilla. */
   geometria(nombre) {
-    const { v: [v0, n], i: [i0, ni], figura } = this.datos(nombre);
-    const g = new BufferGeometry();
-    const p = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      for (let k = 0; k < 3; k++) p[i * 3 + k] = this.pos[(v0 + i) * 4 + k] * this.escala;
-    }
+    const { p, nor, col, ind } = this.trozo(nombre), g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(p, 3));
-    ponerTonos(g, this.nor.slice(v0 * 4, (v0 + n) * 4), this.col.slice(v0 * 4, (v0 + n) * 4));
-    if (figura) {
-      const hueso = new Uint8Array(n * 4);
-      const peso = new Uint8Array(n * 4);
-      for (let i = 0; i < n; i++) {
-        hueso[i * 4] = this.pos[(v0 + i) * 4 + 3];
-        peso[i * 4] = 255;
-      }
-      g.setAttribute('skinIndex', new BufferAttribute(hueso, 4));
-      g.setAttribute('skinWeight', new BufferAttribute(peso, 4, true));
-    }
-    g.setIndex(new BufferAttribute(this.ind.slice(i0, i0 + ni), 1));
+    ponerTonos(g, nor, col);
+    g.setIndex(new BufferAttribute(ind, 1));
     return g;
   }
 }

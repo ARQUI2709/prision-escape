@@ -1,6 +1,6 @@
 """Ayuda para la persona: a dónde apunta la flecha y qué falta para cada ruta de fuga."""
 from juego.datos.horario import FALTAS
-from juego.datos.mapa_patio4 import ALTO, ANCHO, CENTROS, FILAS, HUECO, TENDERA
+from juego.datos.mapa_patio4 import ALTO, ANCHO, CENTROS, CHAZA, FILAS, HUECO
 from juego.datos.objetos import PIEZAS_POR_DIA
 from juego.datos.textos import NOMBRES_RUTA, OBJETIVOS, PASOS_MALLA, PASOS_TUNEL
 from juego.nucleo.jugador import TUNEL
@@ -90,7 +90,7 @@ def _meta_en_superficie(p):
     if p.actividad == 'trabajo' and p.piezas_hoy < PIEZAS_POR_DIA:
         return _mas_cerca(p, _BANCOS), 'banco'
     if p.actividad in ACTIVIDADES_TIENDA and p.alcanza_para_algo:
-        return (TENDERA['x'], TENDERA['y']), 'chaza'
+        return CHAZA, 'chaza'
     if p.es_noche:
         return p.cama, 'cama'
     return None

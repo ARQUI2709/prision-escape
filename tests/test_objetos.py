@@ -1,5 +1,5 @@
 """Bolso, escondite, fabricación y tienda."""
-from ayudas import ARRIBA, CELDA, DERECHA, dar, en_bolso, nueva, poner, poner_hora, tipos
+from ayudas import ARRIBA, CELDA, DERECHA, dar, en_bolso, nueva, poner, poner_hora, tipos, traer_tendero
 from juego.datos.objetos import OBJETOS, RECETAS
 
 INDICES_MALOS = (-1, 99, None, 'x', 1.0, True)
@@ -9,6 +9,7 @@ def en_tienda(pesos=100):
     p = nueva()
     poner_hora(p, 1000)
     poner(p, (37, 30), ARRIBA)
+    traer_tendero(p)
     p.pesos = pesos
     return p
 

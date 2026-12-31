@@ -129,6 +129,8 @@ class PartidaRemota(Ficha):
                 mapa.marcar_esculcado(i)
         if 'tunel' in foto:
             self.tunel.poner(*foto['tunel'])
+        if 'rostros' in foto:
+            self.carcel.semilla_rostros = foto['rostros']
         if 'tienda' in foto:
             self.botin.tienda = foto['tienda']
         if 'bolso' in foto:

@@ -1,7 +1,7 @@
 """GENERADO por herramientas/generar_iconos.py. No editar a mano."""
 HOJA = 'recursos/iconos3d.webp'
 CELDA = 160
-COLUMNAS, FILAS = 7, 6
+COLUMNAS, FILAS = 7, 4
 # nombre: (columna, fila)
 PUESTOS = {
     'obj_cuchara': (0, 0),
@@ -24,23 +24,6 @@ PUESTOS = {
     'obj_cortafrio': (3, 2),
     'moneda': (4, 2),
     'campana': (5, 2),
-    'jugador': (6, 2),
-    'jugador2': (0, 3),
-    'jugador3': (1, 3),
-    'jugador4': (2, 3),
-    'efrain': (3, 3),
-    'mono': (4, 3),
-    'pecas': (5, 3),
-    'muela': (6, 3),
-    'nato': (0, 4),
-    'chucho': (1, 4),
-    'tuto': (2, 4),
-    'chela': (3, 4),
-    'guardia_tapias': (4, 4),
-    'guardia_bermudez': (5, 4),
-    'guardia_quinones': (6, 4),
-    'guardia_pulido': (0, 5),
-    'guardia_rincon': (1, 5),
-    'cajon_propio': (2, 5),
-    'perro': (3, 5),
+    'cajon_propio': (6, 2),
+    'perro': (0, 3),
 }

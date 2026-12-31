@@ -9,6 +9,7 @@ from juego.datos.objetos import BOTIN, CASILLAS_ESCONDITE, OBJETOS, PIEZAS_POR_D
 from juego.datos.textos import CHARLAS, NOMBRE_SOLO, NOMBRES_RUTA
 from juego.nucleo import reflectores
 from juego.nucleo.azar import Azar
+from juego.nucleo.carcel import SEMILLAS_ROSTROS
 from juego.nucleo.guardias import ESTADOS
 from juego.nucleo.jugador import SUPERFICIE, TUNEL
 from juego.nucleo.mapa import LISTA_CONTENEDORES, MALLA
@@ -20,6 +21,7 @@ from juego.nucleo.revisar import (
 )
 from juego.nucleo.tunel import es_borde, es_roca
 
+VIEJA_TENDERA = 'chela'         # atendía la chaza hasta la 2.2.0; sale en partidas guardadas
 SOLITARIA = 1
 COOPERATIVA = 2
 ESTADOS_JUGADOR = ('jugando', 'calabozo', 'libre')
@@ -32,6 +34,7 @@ def a_dict(p) -> dict:
     d = {
         'version': SOLITARIA if _es_solitaria(p) else COOPERATIVA,
         'azar': p.azar.estado,
+        'rostros': p.carcel.semilla_rostros,
         'dia': p.dia,
         'minuto': p.minuto,
         'charlas': dict(p.charlas),
@@ -149,6 +152,8 @@ def _leer_reloj(p, d: dict):
     p.azar.estado = entero(d, 'azar', 1, MUCHO * 3)
     if not Azar.estado_valido(p.azar.estado):
         raise ValueError('Dato fuera de rango: azar')
+    if 'rostros' in d:              # las guardadas antes de la 0.3.0 no lo traen: les tocan las caras de Partida(1)
+        p.carcel.semilla_rostros = entero(d, 'rostros', 0, SEMILLAS_ROSTROS - 1)
     p.dia = entero(d, 'dia', 1, MUCHO)
     minuto = numero(d, 'minuto', INICIO_DIA, FIN_DIA)
     if minuto >= FIN_DIA:
@@ -206,6 +211,8 @@ def leer_resumen(d: dict, estado: str):
 def _leer_charlas(p, d: dict):
     datos = sub(d, 'charlas', dict)
     for quien in datos:
+        if quien == VIEJA_TENDERA:
+            continue
         if quien not in CHARLAS:
             raise ValueError('Persona desconocida')
         p.charlas[quien] = entero(datos, quien, 0, len(CHARLAS[quien]) - 1)

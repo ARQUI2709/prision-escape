@@ -3,10 +3,16 @@ import json
 
 import js
 
+from juego.datos.rostros import PARTES
+from juego.nucleo.reglas import LARGO_NOMBRE
+from juego.nucleo.rostros import es_valido
+
 CLAVE_PARTIDA = 'fuga-patio-4'
 CLAVE_GRUPO = 'fuga-patio-4-grupo'       # la última que se creó en línea desde este teléfono
 CLAVE_RECORD = 'fuga-patio-4-record'
 CLAVE_AJUSTES = 'fuga-patio-4-ajustes'
+CLAVE_ROSTRO = 'fuga-patio-4-rostro'
+PARTES_DEL_PRIMERO = 13         # con cuántas nació el catálogo: a un rostro de entonces se le completan las nuevas
 
 # localStorage lanza errores si está lleno o bloqueado, y Python no puede atraparlos.
 _leer = js.Function.new('clave', 'try { return localStorage.getItem(clave) } catch (error) { return null }')
@@ -46,6 +52,21 @@ def borrar_partida(clave: str = CLAVE_PARTIDA):
     _borrar(clave)
 
 
+def leer_rostro():
+    """El que hizo la persona; None si no ha hecho o si está dañado."""
+    try:
+        rostro = _leer_json(CLAVE_ROSTRO)
+    except ValueError:
+        return None
+    if isinstance(rostro, list) and len(rostro) >= PARTES_DEL_PRIMERO:
+        rostro += [0] * (len(PARTES) - len(rostro))
+    return rostro if es_valido(rostro) else None
+
+
+def guardar_rostro(rostro: list) -> bool:
+    return _escribir(CLAVE_ROSTRO, json.dumps(rostro)) is True
+
+
 def leer_record() -> dict:
     """{'puntaje', 'dias', 'ruta'} o {} si nadie se ha fugado."""
     datos = _leer_dict(CLAVE_RECORD)
@@ -71,8 +92,10 @@ class Ajustes:
         datos = _leer_dict(CLAVE_AJUSTES)
         self.sonido = datos.get('sonido') is not False
         self.aviso_instalar = datos.get('aviso_instalar') is not False
+        self.apodo = datos['apodo'][:LARGO_NOMBRE] if isinstance(datos.get('apodo'), str) else ''
         self.red_aceptada = datos.get('red_aceptada') is True       # leyó el aviso de privacidad de jugar en línea
 
     def guardar(self):
         _escribir(CLAVE_AJUSTES, json.dumps({
-            'sonido': self.sonido, 'aviso_instalar': self.aviso_instalar, 'red_aceptada': self.red_aceptada}))
+            'sonido': self.sonido, 'aviso_instalar': self.aviso_instalar, 'red_aceptada': self.red_aceptada,
+            'apodo': self.apodo}))

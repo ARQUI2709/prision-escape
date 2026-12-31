@@ -8,7 +8,7 @@ BIENVENIDA = (
     ('Don Efraín', 'Quiubo, mijo. ¿Primera vez en el Patio 4? Tranquilo: aquí nadie muerde. Bueno, La Muela sí.'),
     ('Don Efraín', 'Haz caso al horario y no te molestan. Mira arriba qué toca y sigue la flecha.'),
     ('Don Efraín', 'Si un guardia te pilla donde no es, sospecha. Si se le llena la copa, te corretea y vas al calabozo.'),
-    ('Don Efraín', 'Esculca cajones y canecas, compra donde Doña Chela y arma tus cositas en el bolso.'),
+    ('Don Efraín', 'Esculca cajones y canecas, compra donde Chucho y arma tus cositas en el bolso.'),
     ('Don Efraín', 'Dicen que el piso de tu celda está flojo… y que la malla del patio es puro alambre. Yo no te dije nada.'),
 )
 
@@ -23,7 +23,7 @@ CHARLAS = {
         'Yo no fui. Pero si hubiera ido, habría sido por la malla.',
         'Los reflectores dan la vuelta siempre igual. Cuéntales los pasos.',
         'En el taller hay alambre y limas. Con eso se hacen milagros… y ganzúas.',
-        'Me dicen El Mono y ni rubio soy.',
+        'Me dicen El Mono por lo rubio. Aquí la imaginación no sobra.',
     ),
     'pecas': (
         'En la lavandería se pierden medias, cobijas y tijeras. Sobre todo tijeras.',
@@ -42,16 +42,14 @@ CHARLAS = {
     ),
     'chucho': (
         'Trabaja en el taller: seis piezas al día y tienes para la cinta.',
-        'Doña Chela cambia el surtido todos los días. Lo que nunca le falta es cinta.',
-        'Yo me iba a fugar, pero hoy hay fríjoles.',
+        'En la chaza cambio el surtido todos los días. Lo que nunca me falta es cinta.',
+        'Yo me iba a fugar, pero ¿y quién atiende el negocio?',
+        'A la orden. Fiado no hay, y preguntas tampoco.',
     ),
     'tuto': (
         'De noche cierran las celdas. Sin ganzúa, no sales ni a saludar.',
         'Una vez cavé dos semanas y salí en la oficina del director. Muy amable el señor.',
         'Guarda lo prohibido en tu cajón. Lo que cargas encima, te lo quitan.',
-    ),
-    'chela': (
-        'A la orden, mi amor. Fiado no hay, y preguntas tampoco.',
     ),
 }
 
@@ -107,6 +105,7 @@ BLOQUEOS = {
     'no_hay_trabajo': 'No es hora de trabajar',
     'cuota': 'Ya hiciste las piezas de hoy',
     'tienda_cerrada': 'Vuelve en patio o tiempo libre',
+    'sin_tendero': 'Chucho ya viene',
     'roca': 'Hay una roca: rodéala',
     'borde': 'Por ahí no hay nada',
     'torres': 'De día te ven desde las torres',
@@ -156,7 +155,7 @@ MENSAJES = {
 OBJETIVOS = {
     'pasillo': 'Al conteo, en el pasillo', 'comedor': 'Al comedor', 'taller': 'Al taller',
     'patio': 'Al patio', 'celda_propia': 'A tu celda', 'barra': 'Come en la barra',
-    'banco': 'Haz piezas en un banco', 'chaza': 'Compra donde Doña Chela', 'cama': 'Duerme en tu cama',
+    'banco': 'Haz piezas en un banco', 'chaza': 'Compra donde Chucho', 'cama': 'Duerme en tu cama',
     'subir': 'Sube: te van a extrañar', 'cavar': 'Cava hasta pasar el muro', 'salir': '¡Sal de aquí!',
 }
 

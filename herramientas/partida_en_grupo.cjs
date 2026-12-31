@@ -32,8 +32,12 @@ const hasta = (pagina, codigo, plazo = 9000) => pagina.waitForFunction(
   .then(() => true, () => false);
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Los que eligió cada quien; Caro no ha hecho el suyo
+const ROSTROS = [[4, 5, 5, 2, 4, 0, 1, 6, 4, 0, 3, 4, 1, 0], [1, 3, 3, 0, 3, 0, 0, 5, 0, 0, 0, 0, 0, 2], null, [2, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 5]];
+
 async function abrir(navegador, n, errores, marca = '') {
   const contexto = await navegador.newContext({ viewport: PANTALLAS[n], deviceScaleFactor: carpeta ? 2 : 1, hasTouch: true });
+  if (ROSTROS[n]) await contexto.addInitScript((texto) => localStorage.setItem('fuga-patio-4-rostro', texto), JSON.stringify(ROSTROS[n]));
   const pagina = await contexto.newPage();
   pagina.on('pageerror', (e) => errores.push(`${NOMBRES[n]}: ${e.message}`));
   pagina.on('console', (m) => { if (m.type() === 'error') errores.push(`${NOMBRES[n]}: ${m.text()} ${m.location().url}`); });
@@ -110,6 +114,12 @@ async function jugar(navegador, errores) {
   }
   for (const pagina of paginas) if (await py(pagina, 'app.paneles.abierto') === 'dialogo') { await dormir(300); await tocar(pagina, 'sigue'); }
   await dormir(600);
+  const caras = (pagina) => py(pagina, '__import__("json").dumps(app.mundo.actores)').then(JSON.parse);
+  const esperadas = JSON.stringify(ROSTROS.map((rostro) => rostro ?? 'azar'));
+  for (const [n, pagina] of paginas.entries()) {
+    const vistas = JSON.stringify(await caras(pagina));
+    revisar(`${NOMBRES[n]} ve el rostro que eligió cada quien`, vistas === esperadas, vistas === esperadas ? '' : vistas);
+  }
   await capturar(paginas, 'celda');
 
   const [, beto, caro, dago] = paginas;
@@ -201,6 +211,10 @@ p.vista(3).jugador.colocar(24.5, 42.5)`);
   await tocar(ana, 'sala:empezar');
   revisar('arranca otra', await hasta(dago, 'app.en_grupo and app.partida.yo == 2 and app.partida.dia == 1'));
   await dormir(300);
+  for (const [n, pagina] of [[0, ana], [1, beto], [3, dago]]) {
+    revisar(`${NOMBRES[n]} ve a Dago con su cara aunque cambió de puesto`, JSON.stringify((await caras(pagina))[2]) === JSON.stringify(ROSTROS[3]));
+  }
+  await dormir(300);
   await ana.locator('[data-juego="pausa"]').dispatchEvent('pointerdown', { bubbles: true, pointerId: 5 });
   await dormir(350);
   await tocar(ana, 'sala:dejar');
@@ -230,9 +244,13 @@ p.vista(3).jugador.colocar(24.5, 42.5)`);
   if (carpeta) fs.mkdirSync(carpeta, { recursive: true });
   const servidor = spawn('python3', [path.join(__dirname, 'servir.py'), String(PUERTO)], { stdio: 'ignore' });
   await new Promise((listo) => { PeerServer({ host: '127.0.0.1', port: PUERTO_PEER }, listo); });
-  const navegador = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns'] });
+  for (let i = 0; i < 40; i++) {
+    if (await fetch(`http://localhost:${PUERTO}/archivos.json`).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  const navegador = await chromium.launch({ args: ['--disable-features=WebRtcHideLocalIpsWithMdns', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
   const errores = [];
-  const limite = setTimeout(() => { console.error('Se pasó del tiempo'); process.exit(1); }, 110000);
+  const limite = setTimeout(() => { console.error('Se pasó del tiempo'); servidor.kill(); process.exit(1); }, 110000);
   try {
     await jugar(navegador, errores);
   } catch (error) {

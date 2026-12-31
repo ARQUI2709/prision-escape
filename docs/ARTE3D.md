@@ -2,13 +2,13 @@
 
 El juego se ve en **3D isométrico**: modelos de verdad, con luz, sombras y noche. Los modelos se escriben en Python en
 `herramientas/arte3d/` (un archivo por familia), se compactan en `recursos/modelos.bin` y los dibuja `escena/` con three.js.
-No hay texturas: todo es forma + color por vértice.
+Todo es forma + color por vértice, sin texturas, salvo los [cuerpos de los personajes](#cuerpos-con-texturas).
 
 ```
 herramientas/arte3d/malla.py      primitivas y transformaciones (léelo entero antes de modelar)
 herramientas/arte3d/paleta.py     colores con nombre
-herramientas/arte3d/humano.py     esqueleto y cuerpo base de los personajes
-herramientas/arte3d/{escenario,muebles,decoracion,objetos,presos,guardias}.py   una familia por archivo
+herramientas/arte3d/humano.py     huesos de los personajes
+herramientas/arte3d/{escenario,muebles,decoracion,objetos,rostros}.py   una familia por archivo
 herramientas/ver_modelos.py       fotografía modelos con la luz y la cámara del juego
 herramientas/generar_modelos.py   construye recursos/modelos.bin
 ```
@@ -19,7 +19,7 @@ herramientas/generar_modelos.py   construye recursos/modelos.bin
 from .malla import caja, cilindro, unir
 
 def sanitario():
-    return unir(...)            # una Malla (o una Figura en presos y guardias)
+    return unir(...)            # una Malla
 
 MODELOS = {'sanitario': sanitario}      # nombre: función sin argumentos
 SIN_PISO = ('reloj_pared',)             # opcional: modelos que cuelgan (no les toca la sombra del piso)
@@ -52,7 +52,7 @@ modelo. Cárcel latinoamericana vivida, no estéril: pintura crema con zócalo v
 | Muebles, decoración pequeña | 1500 |
 | Decoración grande (bus, casa, torre) | 3500 |
 | Objetos | 1500 |
-| Personajes | 5000 |
+| Piezas del rostro | 2000 |
 
 ## Cómo revisar
 ```bash
@@ -82,7 +82,7 @@ quede bien; el tamaño real manda. Pide solo los modelos que estás tocando y no
 pisos, alto máximo 1.35), `sanitario`, `cajon`, `cajon_propio` (se distingue: es el escondite del jugador), `caneca`,
 `mesa_{izq,centro,der}`, `banca_{izq,centro,der}`, `barra_{izq,centro,der}` (la barra de servir comida), `bandejas`, `estufa`, `alacena`,
 `banco_trabajo_{izq,der}`, `caja_herramientas` (sobre un cajón o mesita), `lavadora`, `estante`, `ducha`, `archivador`,
-`escritorio_{izq,der}`, `chaza` (la tienda de Doña Chela: 3×1 centrada, con toldo a rayas; ella asoma por detrás y se tiene que ver, así que
+`escritorio_{izq,der}`, `chaza` (la tienda de Chucho: 3×1 centrada, con toldo a rayas; él asoma por detrás y se tiene que ver, así que
 el toldo va alto y atrás, o a los lados), `pesas`, `banca_patio_{izq,der}`.
 Los que terminan en `_izq`, `_centro`, `_der` empalman en x (`izq` es el del oeste, −x).
 
@@ -103,11 +103,25 @@ DECORACION = (('ventana', 8, 7, 0), ...)     # (modelo, x, y, giro)  x, y en cas
 (son el ícono del bolso y lo que se ve en la mano). `marca_exclamacion`, `marca_interrogacion`, `marca_zzz` (flotan sobre la cabeza; alto 0.5,
 gruesas, legibles desde el sureste), `flecha` (apunta a +x, acostada, largo 0.6, gruesa), `moneda`, `campana`.
 
-### presos
-`jugador`, `jugador2`, `jugador3`, `jugador4` (mismo uniforme, distinta persona y distinto acento de color: mostaza, verde agua, rosado, morado),
-`efrain`, `mono`, `pecas`, `muela`, `nato`, `chucho`, `tuto`, `chela` (la tendera, no es presa).
+### rostros
+`{parte}_{opción}` para cada opción con volumen de `PARTES` (`juego/datos/rostros.py`): `pelo_*`, `nariz_*`, `barba_*`, `gafas_*`, `sombrero_*`,
+`arete_*`, `mascara_*`, y `sombrero_guardia`. Ojos, cejas, boca, marcas y las barbas cortas son dibujos de `escena/rostro.js`; las máscaras
+llevan dibujo y relieve.
+- **A la medida de la cabeza.** Se modelan en su sitio sobre la superficie real, sacada de los `.glb`; el juego las cuelga de la cabeza sin moverlas.
+- **En blanco lo que se tiñe.** Pelo, barba y nariz toman en el juego el color del pelo o de la piel.
+- **Todo sombrero termina en el mismo plano** (`BORDE` y `CAIDA`): por encima de él se corta el pelo.
+- **Agregar una opción:** al final de su parte en `PARTES`, porque los números quedan guardados en los teléfonos, con su modelo o su dibujo.
+  `node herramientas/probar_cuerpos.mjs` avisa si falta alguno.
 
-### guardias
-`guardia_tapias`, `guardia_bermudez`, `guardia_quinones`, `guardia_pulido`, `guardia_rincon`: mismo uniforme azul, cinco personas distintas.
-
-Presos y guardias devuelven una `Figura` de `humano.py`: mismas medidas y pivotes, para que caminen con la misma animación.
+## Cuerpos con texturas
+`humano` (12.094 triángulos), `preso-juego` (12.691) y `guardia-juego` (14.815) vienen hechos en Blender: `herramientas/arte3d/*.glb`.
+Son cuerpos sin rostro ni pelo: todos los presos y jugadores usan `preso-juego`, y todos los guardias, `guardia-juego`. A `humano` no lo usa nadie todavía.
+- **Se usan tal como vienen.** `generar_modelos.py --cuerpos` los copia a `recursos/cuerpos/` sin tocarlos: no se pasan a color por vértice
+  ni se les quitan triángulos.
+- **El esqueleto manda desde el archivo.** Los tres comparten pivotes. `escena/cuerpos.js` los lee del GLB y
+  relaciona los huesos por nombre, porque vienen en otro orden. Los nombres deben ser los de `HUESOS`.
+- **Texturas:** color (2048), normales (1024) y una tercera con oclusión en rojo, rugosidad en verde y metal en azul (1024). Reciben la misma
+  luz, noche y sombras que los demás.
+- **Usarlos:** `escena.crearActor(i, 'preso-juego', '', rostro)`, con el rostro como lo describe `rostros.describir`. Cada cuerpo se descarga la primera vez que se pide y el personaje aparece al llegar.
+- **Agregar otro:** el `.glb` en `herramientas/arte3d/` y su nombre en `CUERPOS`, en `empacar.py` y en `escena/cuerpos.js`. Se revisa con
+  `node herramientas/probar_cuerpos.mjs`.

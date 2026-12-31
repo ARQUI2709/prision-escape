@@ -2,10 +2,12 @@
 import json
 import sys
 
+from juego.datos.rostros import PARTES
 from juego.ui.red import (CADA_COMPLETA, LETRAS, MOTIVOS, RESERVA, Sala, codigo_al_azar, es_pedido, limpiar_codigo,
                           limpiar_nombre, nombre_unico)
 
 PASO = 1 / 30
+CERO = [0] * len(PARTES)
 
 
 class Azar:
@@ -167,15 +169,15 @@ class PartidaDoble:
         self.salieron.append(i)
 
 
-def crear(red, nombre='Ana', **otros):
+def crear(red, nombre='Ana', rostro=None, **otros):
     sala = Sala(TransporteFalso(red, 'ficha-de-' + nombre, **otros))
-    sala.crear(nombre)
+    sala.crear(nombre, rostro)
     return sala
 
 
-def unir(red, codigo, nombre, **otros):
+def unir(red, codigo, nombre, rostro=None, **otros):
     sala = Sala(TransporteFalso(red, 'ficha-de-' + nombre, **otros))
-    assert sala.unirse(codigo, nombre)
+    assert sala.unirse(codigo, nombre, rostro)
     return sala
 
 
@@ -609,6 +611,59 @@ def test_sin_servicio_de_encuentro_la_sala_sigue():
     assert salas[0].buscable
 
 
+# --- Rostros ---
+
+def rostros_de(sala):
+    return [jugador['rostro'] for jugador in sala.jugadores]
+
+
+def test_todos_ven_el_rostro_de_todos():
+    ultimo = [len(opciones) - 1 for _, opciones in PARTES]
+    red = RedFalsa()
+    ana = crear(red, rostro=CERO)
+    correr(red, [ana], 0.2)
+    beto = unir(red, ana.codigo, 'Beto', ultimo)
+    caro = unir(red, ana.codigo, 'Caro')            # no ha hecho el suyo
+    salas = [ana, beto, caro]
+    correr(red, salas, 0.5)
+    assert [rostros_de(sala) for sala in salas] == [[CERO, ultimo, None]] * 3
+    ana.empezar()
+    correr(red, salas, 0.3)
+    dani = unir(red, ana.codigo, 'Dani', CERO)      # llega con la partida andando
+    correr(red, salas + [dani], 0.5)
+    assert [rostros_de(sala) for sala in salas + [dani]] == [[CERO, ultimo, None, CERO]] * 4
+
+
+def test_el_rostro_sigue_a_su_duenio():
+    """Al irse alguien los puestos se corren al empezar otra; y quien vuelve de una caída conserva el suyo."""
+    otro = [1] * len(PARTES)
+    red = RedFalsa()
+    ana = crear(red)
+    correr(red, [ana], 0.2)
+    beto = unir(red, ana.codigo, 'Beto', CERO)
+    correr(red, [ana, beto], 0.3)
+    caro = unir(red, ana.codigo, 'Caro', otro)
+    correr(red, [ana, beto, caro], 0.3)
+    beto.salir()
+    correr(red, [ana, caro], 0.3)
+    ana.empezar()
+    correr(red, [ana, caro], 0.3)
+    assert caro.yo == 1 and rostros_de(ana) == rostros_de(caro) == [None, otro]
+    caro.transporte.cola.append('s1 salio corte')
+    correr(red, [ana, caro], 5)
+    assert caro.estado == 'conectada' and rostros_de(ana) == rostros_de(caro) == [None, otro]
+
+
+def test_un_rostro_malo_se_descarta_sin_sacar_a_nadie():
+    for malo in ([99] * len(PARTES), [0], 'x', {}, [None] * len(PARTES), [True] * len(PARTES)):
+        red = RedFalsa()
+        ana = crear(red)
+        correr(red, [ana], 0.2)
+        beto = unir(red, ana.codigo, 'Beto', malo)
+        correr(red, [ana, beto], 0.5)
+        assert beto.estado == 'esperando' and rostros_de(ana) == rostros_de(beto) == [None, None]
+
+
 # --- Mala intención ---
 
 HOSTILES = (
@@ -618,7 +673,8 @@ HOSTILES = (
     '["p"]', '["p",[]]', '["p",null]', '["p","comer"]', '["p",[["x"]]]', '["p",[1,2]]', '["p",{"a":1}]',
     '["hola"]', '["hola",1,2,3]', '["hola",1,true]', '["hola",-1,true]', '["hola",1,"si"]', '["hola",[],{},null]',
     '["sala"]', '["sala",5]', '["sala",[]]', '["sala",[1]]', '["sala",[[0]]]', '["sala",[[0,1,2]]]',
-    '["sala",[[0,"a",true],[1,"b",true],[2,"c",true],[3,"d",true],[4,"e",true]]]', '["sala",{"0":1}]',
+    '["sala",[[0,"a",true],[1,"b",true],[2,"c",true],[3,"d",true],[4,"e",true]]]', '["sala",{"0":1}]', '["sala",[[0,"a",true]]]',
+    '["hola","v1","Eva","ficha-larga"]', '["hola","v1","Eva","ficha-larga",null,1]',
     '["f"]', '["f",1]', '["f",1,[]]', '["f","1",{}]', '["f",-5,{}]', '["f",1e400,{}]', '["c",1,null]', '["c",1,"foto"]',
     '["s",1,2,3]', '["borrar",1]', '["__class__",1]', '["al_suceso"]',
     '\x00\x01', '["m",1,2,3,4', '["\\ud800"]', 'x' * 100000, '["p",["usar",' + '9' * 1500 + ']]',
@@ -664,7 +720,7 @@ def test_quien_no_saluda_se_va():
     red, salas, _ = montar(1, jugando=False)
     ana = salas[0]
     ana.transporte.cola += ['s50 entro ', 'm50 ["p",["usar",1]]', 'm50 ["m",1,100,0]', 's51 entro ',
-                            'm51 ["hola","v1","<img src=x onerror=alert(1)>\\u202e","corta"]']
+                            'm51 ["hola","v1","<img src=x onerror=alert(1)>\\u202e","corta",null]']
     correr(red, salas, 1)
     assert nombres(ana) == ['Ana'] and ana.tomar_pedidos() == []
     sacados = []
@@ -676,7 +732,7 @@ def test_quien_no_saluda_se_va():
 def test_saludos_repetidos_no_ocupan_mas_puestos():
     red, salas, _ = montar(2, jugando=False)
     for n in range(5):
-        salas[0].transporte.cola.append('m1 ["hola","v1","Otro %d","ficha-nueva-%d"]' % (n, n))
+        salas[0].transporte.cola.append('m1 ["hola","v1","Otro %d","ficha-nueva-%d",null]' % (n, n))
     correr(red, salas, 0.5)
     assert nombres(salas[0]) == ['Ana', 'Beto']
 
@@ -684,7 +740,7 @@ def test_saludos_repetidos_no_ocupan_mas_puestos():
 def test_nombres_hostiles_en_la_lista():
     red, salas, _ = montar(2, jugando=False)
     beto = salas[1]
-    beto.transporte.cola.append('m1 ["sala",[[0,"\\u202e\\u200b",true],[1,"%s",false]]]' % ('z' * 900))
+    beto.transporte.cola.append('m1 ["sala",[[0,"\\u202e\\u200b",true,null],[1,"%s",false,[99]]]]' % ('z' * 900))
     correr(red, [beto], 0.1)
     assert nombres(beto) == ['Preso', 'z' * 12]
 
@@ -713,6 +769,8 @@ class NavegadorFalso:
 
 
 class AjustesFalsos:
+    apodo = ''
+
     def guardar(self):
         self.guardados = True
 
@@ -761,7 +819,7 @@ def test_pasos_de_los_paneles():
     pasos.pulsar('entrar')
     assert sala.estado == 'cerrada' and '4 letras' in pasos.html() and 'value="X"' in pasos.html()
     pasos.pulsar('crear')
-    assert sala.estado == 'creando' and pasos.cambio()
+    assert sala.estado == 'creando' and pasos.cambio() and ajustes.apodo == 'Ana'     # la próxima vez ya sale escrito
     correr(red, [sala], 0.2)
     html = pasos.html()
     assert not pasos.cambio() and '<b>%s</b>' % sala.codigo[0] in html and 'disabled' in html and 'compartir"' not in html
