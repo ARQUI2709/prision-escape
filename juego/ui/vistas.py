@@ -4,19 +4,19 @@ Los botones llevan data-accion="nombre" o data-accion="nombre:dato".
 """
 from juego.datos.objetos import OBJETOS
 from juego.datos.textos import ATRAPADO, LEMA, NOMBRES_RUTA, VICTORIA
-from juego.ui.iconos import ICONOS, JUGADORES, cara_de, icono3d_html, objeto_html, retrato_html
+from juego.ui.iconos import ICONOS, cara_de, icono3d_html, objeto_html, retrato_html
 from juego.ui.navegador import escapar
 from juego.ui.plano import ALTO_PLANO, ANCHO_PLANO
+
+
+# Lo que se escribe aquí no debe llegar al juego (la P abre la pausa). Al cerrar el teclado, iOS deja la página corrida.
+CAMPO = ('type="text" autocomplete="off" autocorrect="off" spellcheck="false" onkeydown="event.stopPropagation()" '
+         'onblur="window.scrollTo(0, 0)"')
 
 
 def _boton(texto: str, accion: str, clase: str = '', activo: bool = True) -> str:
     return '<button type="button" class="boton %s" data-accion="%s"%s>%s</button>' % (
         clase, accion, '' if activo else ' disabled', texto)
-
-
-def _mi_cara(p) -> str:
-    """Modelo del jugador de este teléfono (en cooperativo, cada quien tiene el suyo)."""
-    return JUGADORES[getattr(p, 'yo', 0)]
 
 
 def _hoja(clase: str, titulo: str, nota: str, cuerpo: str, cerrable: bool = True, adorno: str = '') -> str:
@@ -110,8 +110,8 @@ def tienda(p) -> str:
     lleno = len(p.bolso.casillas) >= p.bolso.capacidad
     aviso = '<p class="alerta">Tienes el bolso lleno: no te cabe nada más.</p>' if lleno else ''
     cuerpo = f'<div class="columna">{aviso}{lista}</div>'
-    return _hoja('tienda', 'Chaza de Doña Chela', f'Fiado no hay. Tienes <b>${int(p.pesos)}</b>', cuerpo,
-                 adorno=retrato_html('chela', 96))
+    return _hoja('tienda', 'La chaza de Chucho', f'Fiado no hay. Tienes <b>${int(p.pesos)}</b>', cuerpo,
+                 adorno=retrato_html('chucho', 96))
 
 
 # --- Plan, pausa y ayuda ---
@@ -146,21 +146,25 @@ def pausa(p, sonido: bool) -> str:
               + _boton(ICONOS['libro'] + 'Cómo se juega', 'ayuda') + _boton(ICONOS['puerta'] + 'Volver al título', 'titulo')
               + '<p class="nota-pie">La partida se guarda sola en este teléfono.</p></div>')
     return _hoja('pausa', 'Pausa', f'Día {p.dia}, {p.hora_texto()} · {escapar(p.actividad_nombre)}', cuerpo,
-                 adorno=retrato_html(_mi_cara(p), 84))
+                 adorno=retrato_html('yo', 84))
 
 
 AYUDA = (
-    ('jugador', 'Muévete', 'Apoya el pulgar en la mitad izquierda de la pantalla y arrastra. Los botones de la derecha cambian según lo que tengas cerca.'),
+    ('yo', 'Muévete', 'Apoya el pulgar en la mitad izquierda de la pantalla y arrastra. Los botones de la derecha cambian según lo que tengas cerca.'),
     ('campana', 'Cumple el horario', 'La boleta de arriba dice qué toca y cuánto falta. La flecha amarilla te lleva.'),
     ('guardia_bermudez', 'Cuida la sospecha', 'Sube cuando un guardia te ve donde no debes. Si llega a 100 te corretean; si te alcanzan, vas al calabozo y pierdes lo prohibido.'),
-    ('obj_pala', 'Consigue y arma', 'Esculca cajones y canecas, trabaja en el taller y compra donde Doña Chela. En el bolso armas las herramientas.'),
+    ('obj_pala', 'Consigue y arma', 'Esculca cajones y canecas, trabaja en el taller y compra donde Chucho. En el bolso armas las herramientas.'),
     ('obj_tapete', 'Esconde', 'Guarda lo prohibido en el cajón de tu celda. Tapa el hueco antes de las 10:00, que pasa la requisa.'),
     ('obj_muneco', 'Sal de noche con cuidado', 'Deja un muñeco en la cama, esquiva los reflectores y mira hacia dónde apuntan los conos de luz.'),
 )
 
 
+def _dibujo(nombre: str) -> str:
+    return retrato_html(nombre, 56) if nombre == 'yo' or nombre.startswith('guardia_') else icono3d_html(nombre, 56)
+
+
 def ayuda() -> str:
-    puntos = ''.join([f'<li>{icono3d_html(dibujo, 56)}<h3>{titulo}</h3><p>{texto}</p></li>'
+    puntos = ''.join([f'<li>{_dibujo(dibujo)}<h3>{titulo}</h3><p>{texto}</p></li>'
                       for dibujo, titulo, texto in AYUDA])
     return _hoja('ayuda', 'Cómo se juega', 'Manual del recién llegado', f'<ol class="manual">{puntos}</ol>')
 
@@ -200,6 +204,7 @@ def titulo(guardada, danada: bool, record: dict, sonido: bool, instalar: bool, c
             menu += '<p class="alerta">Tu partida guardada está dañada y no se pudo abrir. Toca empezar de nuevo.</p>'
         menu += _boton('Nueva partida', 'nueva', '' if guardada else 'fuerte')
         menu += _boton(ICONOS['personas'] + 'Fuga en grupo', 'sala:abrir')
+        menu += _boton(ICONOS['cara'] + 'Personalizar', 'rostro:abrir')
         menu += ('<div class="fila">' + _boton('Cómo se juega', 'ayuda', 'chico')
                  + _boton('Sonido: ' + ('sí' if sonido else 'no'), 'sonido', 'chico') + '</div></div>')
     marca = ''
@@ -222,7 +227,7 @@ def calabozo(p) -> str:
     else:
         decomiso = '<h3 class="rotulo">Decomisado</h3><p>Nada. Al menos ibas limpio.</p>'
     motivo = ATRAPADO[(p.veces_atrapado - 1) % len(ATRAPADO)]
-    resena = f'<figure class="resena">{retrato_html(_mi_cara(p), 104)}<figcaption>Patio 4</figcaption></figure>'
+    resena = f'<figure class="resena">{retrato_html('yo', 104)}<figcaption>Patio 4</figcaption></figure>'
     cuerpo = (f'<div class="columna"><div class="parte">{resena}<p class="motivo">{motivo}</p></div>{decomiso}</div>'
               f'<div class="columna botonera"><p>Conservas tus pesos y lo que tengas en el cajón.</p>'
               + _boton('Pasar la noche', 'amanecer', 'fuerte') + '</div>')

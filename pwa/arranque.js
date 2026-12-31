@@ -1,10 +1,12 @@
 // Cáscara mínima: carga MicroPython, copia el juego y mueve el reloj de cuadros.
+import { Cuerpos } from '../escena/cuerpos.js';
 import { Escena } from '../escena/escena.js';
 import { leerModelos } from '../escena/modelos.js';
 import { loadMicroPython } from '../motor/micropython.js';
 
 const $ = (id) => document.getElementById(id);
 const raiz = new URL('../', import.meta.url);
+const CUERPOS_DE_LA_PARTIDA = ['preso-juego', 'guardia-juego'];
 
 function avance(parte, texto) {
   $('carga-avance').style.width = Math.round(parte * 100) + '%';
@@ -137,7 +139,12 @@ async function arrancar() {
     const lista = await (await fetch(new URL('archivos.json', raiz), { cache: 'no-cache' })).json();
     globalThis.VERSION_JUEGO = lista.version;       // la que está corriendo: en grupo todos deben tener la misma
     const modelos = pedir('recursos/modelos.bin', lista.version).then(leerModelos);
-    modelos.catch(() => {});        // si falla, se avisa más abajo, donde se espera
+    const cuerpos = modelos.then(async ({ huesos }) => {
+      const todos = new Cuerpos((ruta) => pedir(ruta, lista.version), huesos.map(({ nombre }) => nombre));
+      await Promise.all(CUERPOS_DE_LA_PARTIDA.map((nombre) => todos.cargar(nombre)));
+      return todos;
+    });
+    cuerpos.catch(() => {});        // si falla, se avisa más abajo, donde se espera
     const mp = await loadMicroPython({
       url: new URL(`motor/micropython.wasm?v=${lista.version}`, raiz).href,
       heapsize: 8 * 1024 * 1024,
@@ -146,8 +153,8 @@ async function arrancar() {
     });
     avance(0.25, 'Repartiendo uniformes…');
     await copiarJuego(mp, lista);
-    const listos = await modelos;
-    globalThis.crearEscena = (lienzo) => new Escena(lienzo, listos, (ruta) => pedir(ruta, lista.version));
+    const [losModelos, losCuerpos] = await Promise.all([modelos, cuerpos]);
+    globalThis.crearEscena = (lienzo) => new Escena(lienzo, losModelos, losCuerpos);
     avance(0.9, 'Tocando la campana…');
     paso = 'El juego no pudo arrancar.';
     mp.runPython("import sys\nsys.path.insert(0, '/')\nfrom juego.principal import Aplicacion\napp = Aplicacion()");

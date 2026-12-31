@@ -26,8 +26,6 @@ CELDA = 160
 LADO_PORTADA = 1700
 COLUMNAS = 7
 OBJETOS_3D = [f'obj_{id_objeto}' for id_objeto in OBJETOS] + ['moneda', 'campana']
-PERSONAS = ['jugador', 'jugador2', 'jugador3', 'jugador4', 'efrain', 'mono', 'pecas', 'muela', 'nato', 'chucho', 'tuto',
-            'chela', 'guardia_tapias', 'guardia_bermudez', 'guardia_quinones', 'guardia_pulido', 'guardia_rincon']
 ADORNOS = ['cajon_propio', 'perro']         # acompañan a un panel
 
 
@@ -104,7 +102,7 @@ def generar_texturas() -> None:
 
 
 def generar_iconos() -> None:
-    nombres = OBJETOS_3D + PERSONAS + ADORNOS
+    nombres = OBJETOS_3D + ADORNOS
     fotos = fotografiar('retratos=' + ','.join(nombres))
     faltan = [n for n in nombres if n not in fotos]
     if faltan:
@@ -115,8 +113,7 @@ def generar_iconos() -> None:
     for n, nombre in enumerate(nombres):
         if nombre in fotos:
             columna, fila = n % COLUMNAS, n // COLUMNAS
-            foto = achicar(fotos[nombre], CELDA)
-            hoja.paste(foto if nombre in PERSONAS else con_sombra(foto), (columna * CELDA, fila * CELDA))
+            hoja.paste(con_sombra(achicar(fotos[nombre], CELDA)), (columna * CELDA, fila * CELDA))
             puestos[nombre] = (columna, fila)
     destino = RAIZ / 'recursos/iconos3d.webp'
     hoja.save(destino, quality=84, alpha_quality=90, method=6)

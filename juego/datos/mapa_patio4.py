@@ -157,8 +157,9 @@ PRESOS = (
 PUNTOS_PATIO = ((9, 32), (12, 34), (17, 31), (20, 34), (24, 32), (28, 34), (31, 31), (34, 34), (37, 31), (8, 31))
 PUNTOS_LIBRE = ((17, 31), (24, 32), (31, 31), (37, 31), (34, 17), (12, 24), (30, 13), (12, 13), (20, 20), (34, 20))
 
-# Quien atiende la chaza, detrás del mostrador (no se mueve)
-TENDERA = {'id': 'chela', 'nombre': 'Doña Chela', 'x': 37, 'y': 29}
+# La chaza (casilla del centro) y el preso que la atiende, detrás del mostrador
+CHAZA = (37, 29)
+TENDERO = 'chucho'
 
 # Reflectores del patio: recorren sus puntos en ciclo durante la noche
 RADIO_REFLECTOR = 2.0

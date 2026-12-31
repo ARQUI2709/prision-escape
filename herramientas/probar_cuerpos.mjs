@@ -1,8 +1,11 @@
-// Revisa que los cuerpos con texturas lleguen completos al juego: esqueleto, pivotes, pesos, triángulos e imágenes.
+// Revisa que los cuerpos con texturas lleguen completos al juego (esqueleto, pivotes, pesos, triángulos e imágenes)
+// y que cada opción de los rostros tenga su pieza o su dibujo.
 // Uso: node herramientas/probar_cuerpos.mjs
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { buscarMano, CUERPOS, leerGlb } from '../escena/cuerpos.js';
+import { leerModelos } from '../escena/modelos.js';
+import { armarPiezas, PINTADAS } from '../escena/rostro.js';
 
 const leer = (ruta) => readFileSync(new URL(`../${ruta}`, import.meta.url));
 const suelto = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -50,5 +53,29 @@ const uno = suelto(leer(`recursos/cuerpos/${CUERPOS[0]}.glb`));
 falla('rechaza lo que no es GLB', () => leerGlb(new ArrayBuffer(32), nombres));
 falla('avisa si falta un hueso', () => leerGlb(uno, [...nombres, 'cola']));
 falla('avisa si sobra un hueso', () => leerGlb(uno, nombres.slice(0, -1)));
+
+// --- Rostros: el catálogo está en juego/datos/rostros.py ---
+const catalogo = Object.fromEntries([...leer('juego/datos/rostros.py').toString().matchAll(/^    \('(\w+)', \(([^)]*)\)\)/gm)]
+  .map(([, parte, opciones]) => [parte, opciones.match(/\w+/g)]));
+revisar('se leyó el catálogo', Object.keys(catalogo).length === 11);
+const piezas = await leerModelos(new Response(leer('recursos/modelos.bin')));
+const NADA = ['calvo', 'ninguna', 'ninguno'];
+for (const [parte, opciones] of Object.entries(catalogo)) {
+  for (const opcion of opciones) {
+    revisar(`rostro: ${parte} ${opcion}`, NADA.includes(opcion) || (parte === 'mascara'
+      ? Boolean(PINTADAS.mascara[opcion]) && piezas.tiene(`mascara_${opcion}`)          // dibujo y relieve
+      : Boolean(PINTADAS[parte]?.[opcion]) !== piezas.tiene(`${parte}_${opcion}`)));
+  }
+}
+const liso = { piel: '#ffffff', tinte: '#ffffff', nariz: 'nada', barba: 'ninguna', gafas: 'ninguna', arete: 'ninguno' };
+const alturas = (rostro) => armarPiezas(piezas, { ...liso, ...rostro }, [0, 0, 0]).getAttribute('position').array;
+for (const sombrero of [...catalogo.sombrero.slice(1), 'guardia']) {
+  const solo = alturas({ pelo: 'calvo', sombrero }).length;
+  for (const pelo of catalogo.pelo.slice(1)) {
+    const p = alturas({ pelo, sombrero }), delPelo = p.length - solo;      // el pelo va primero
+    const usados = armarPiezas(piezas, { ...liso, pelo, sombrero }, [0, 0, 0]).index.array.filter((v) => v < delPelo / 3);
+    revisar(`rostro: el pelo ${pelo} no atraviesa el sombrero ${sombrero}`, usados.length > 0 && usados.every((v) => p[v * 3 + 1] < 1.272 + 0.40 * p[v * 3 + 2]));
+  }
+}
 console.log(`${bien}/${bien + mal} superadas`);
 process.exit(mal ? 1 : 0);

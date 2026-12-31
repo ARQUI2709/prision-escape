@@ -1,5 +1,5 @@
 {
- "version": "2be2de9ee023",
+ "version": "c86d72550804",
  "python": [
   "juego/__init__.py",
   "juego/datos/__init__.py",
@@ -8,6 +8,7 @@
   "juego/datos/iconos3d.py",
   "juego/datos/mapa_patio4.py",
   "juego/datos/objetos.py",
+  "juego/datos/rostros.py",
   "juego/datos/textos.py",
   "juego/nucleo/__init__.py",
   "juego/nucleo/acciones.py",
@@ -31,6 +32,7 @@
   "juego/nucleo/reglas.py",
   "juego/nucleo/remota.py",
   "juego/nucleo/revisar.py",
+  "juego/nucleo/rostros.py",
   "juego/nucleo/rutas.py",
   "juego/nucleo/rutina.py",
   "juego/nucleo/suavizado.py",
@@ -49,6 +51,7 @@
   "juego/ui/mundo.py",
   "juego/ui/navegador.py",
   "juego/ui/paneles.py",
+  "juego/ui/personalizar.py",
   "juego/ui/plano.py",
   "juego/ui/red.py",
   "juego/ui/sonido.py",

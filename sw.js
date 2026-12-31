@@ -1,5 +1,5 @@
 // GENERADO por herramientas/empaquetar.py a partir de herramientas/sw.plantilla.js. No editar sw.js a mano.
-const VERSION = '2be2de9ee023';
+const VERSION = 'c86d72550804';
 const ARCHIVOS = [
   "./",
   "archivos.json",
@@ -7,9 +7,11 @@ const ARCHIVOS = [
   "escena/bloques.js",
   "escena/cuerpos.js",
   "escena/escena.js",
+  "escena/espejo.js",
   "escena/material.js",
   "escena/modelos.js",
   "escena/planta.js",
+  "escena/rostro.js",
   "juego/__init__.py",
   "juego/datos/__init__.py",
   "juego/datos/decoracion.py",
@@ -17,6 +19,7 @@ const ARCHIVOS = [
   "juego/datos/iconos3d.py",
   "juego/datos/mapa_patio4.py",
   "juego/datos/objetos.py",
+  "juego/datos/rostros.py",
   "juego/datos/textos.py",
   "juego/nucleo/__init__.py",
   "juego/nucleo/acciones.py",
@@ -40,6 +43,7 @@ const ARCHIVOS = [
   "juego/nucleo/reglas.py",
   "juego/nucleo/remota.py",
   "juego/nucleo/revisar.py",
+  "juego/nucleo/rostros.py",
   "juego/nucleo/rutas.py",
   "juego/nucleo/rutina.py",
   "juego/nucleo/suavizado.py",
@@ -58,6 +62,7 @@ const ARCHIVOS = [
   "juego/ui/mundo.py",
   "juego/ui/navegador.py",
   "juego/ui/paneles.py",
+  "juego/ui/personalizar.py",
   "juego/ui/plano.py",
   "juego/ui/red.py",
   "juego/ui/sonido.py",

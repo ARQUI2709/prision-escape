@@ -3,6 +3,7 @@ import {
   Bone, CustomBlending, Group, GreaterDepth, Mesh, MeshBasicMaterial, OneMinusSrcAlphaFactor, Skeleton, SkinnedMesh, SrcAlphaFactor,
   Vector3,
 } from '../motor/three.min.js';
+import { armarPiezas, leerRostro, pintarCara } from './rostro.js';
 
 // El orden es el de HUESOS en herramientas/arte3d/humano.py.
 const [CADERA, TORSO, CABEZA, BRAZO_I, BRAZO_D, PIERNA_I, PIERNA_D, CODO_I, CODO_D, RODILLA_I, RODILLA_D] = Array(11).keys();
@@ -11,8 +12,8 @@ const RAPIDEZ_GIRO = 14;
 const RAPIDEZ_POSE = 14;
 const ALTO_CAMA = 0.42;
 const QUIETO = 0.0004;
-const MANO = new Vector3(-0.047, -0.13, 0.07);      // desde el codo derecho
 const TAMANO_EN_MANO = 0.62;
+const ANCHO_PINTURA = 384;              // píxeles de la imagen de cada rostro
 
 // Cada pose llena `r` (giros x, y, z por hueso) y puede bajar, inclinar o acostar el cuerpo entero.
 const POSES = {
@@ -166,11 +167,13 @@ function materialSilueta(color, raya) {
 }
 
 export class Reparto {
-  /** `material`: el de los personajes. `cuerpos`: los que traen texturas. Las siluetas se ven cuando un muro tapa a alguien importante. */
-  constructor(grupo, modelos, material, cuerpos) {
+  /** `material`: el de lo que llevan en la mano. `cuerpos`: los de los personajes; `vestir` les crea el material. Las siluetas se ven cuando un muro tapa a alguien importante. */
+  constructor(grupo, modelos, material, cuerpos, vestir) {
     this.grupo = grupo;
     this.modelos = modelos;
     this.cuerpos = cuerpos;
+    this.vestir = vestir;
+    this.materialPiezas = vestir({ realce: 0.08 });       // con más, el borde del pelo se ve gris sobre la piel
     this.pedidos = [];                  // cuerpo que está descargando cada personaje
     this.material = material;
     this.geometrias = {};
@@ -190,6 +193,7 @@ export class Reparto {
     this.grupo.remove(actor.cuerpo);
     if (actor.mano) this.grupo.remove(actor.mano);
     actor.esqueleto.dispose();
+    actor.propios.forEach((recurso) => recurso.dispose());
   }
 
   geometria(nombre) {
@@ -198,23 +202,51 @@ export class Reparto {
   }
 
   /** Crea o cambia al personaje `i`. `resalta`: '', 'jugador' o 'guardia'. */
-  crear(i, modelo, resalta) {
+  crear(i, modelo, resalta, rostro = '') {
     if (this.actores[i]) this.quitar(this.actores[i]);
     this.actores[i] = this.pedidos[i] = undefined;
-    if (!this.cuerpos.tiene(modelo)) {
-      this._armar(i, modelo, resalta, { geometria: this.geometria(modelo), material: this.material, huesos: this.modelos.huesos, mano: MANO });
-    } else if (this.cuerpos.listos[modelo]) this._armar(i, modelo, resalta, this.cuerpos.listos[modelo]);
-    else this._esperar(i, modelo, resalta);
+    if (this.cuerpos.listos[modelo]) this._encarnar(i, modelo, resalta, rostro);
+    else this._esperar(i, modelo, resalta, rostro);
   }
 
   /** El personaje aparece cuando termina de bajar su cuerpo, si para entonces nadie lo cambió. */
-  _esperar(i, modelo, resalta) {
+  _esperar(i, modelo, resalta, rostro) {
     const pedido = this.pedidos[i] = { modelo };
-    this.cuerpos.cargar(modelo).then((cuerpo) => {
+    this.cuerpos.cargar(modelo).then(() => {
       if (this.pedidos[i] !== pedido) return;
       this.pedidos[i] = undefined;
-      this._armar(i, modelo, resalta, cuerpo);
+      this._encarnar(i, modelo, resalta, rostro);
     }).catch((error) => console.error(`No se pudo cargar el cuerpo «${modelo}»`, error));
+  }
+
+  /** Cada quien tiene su material, por la piel y la cara; la geometría y las texturas son de todos. */
+  _encarnar(i, modelo, resalta, texto) {
+    const { geometria, texturas, huesos, mano } = this.cuerpos.listos[modelo];
+    const rostro = texto ? leerRostro(texto) : null;
+    const pintura = rostro && pintarCara(rostro, ANCHO_PINTURA);
+    const material = this.vestir({ texturas, rostro: rostro && { piel: rostro.piel, pintura } });
+    this._armar(i, modelo, resalta, { geometria, material, huesos, mano });
+    const actor = this.actores[i];
+    actor.propios.push(material);
+    if (!rostro) return;
+    actor.propios.push(pintura);
+    const piezas = armarPiezas(this.modelos, rostro, huesos[CABEZA].pivote);
+    if (piezas) this._ponerPiezas(actor, piezas, resalta);
+  }
+
+  _ponerPiezas(actor, geometria, resalta) {
+    const piezas = new Mesh(geometria, this.materialPiezas);
+    piezas.castShadow = piezas.receiveShadow = true;
+    piezas.frustumCulled = false;
+    piezas.renderOrder = 2;
+    actor.huesos[CABEZA].add(piezas);
+    actor.propios.push(geometria);
+    if (!resalta) return;
+    const sombra = new Mesh(geometria, this.siluetas[resalta]);
+    sombra.frustumCulled = false;
+    sombra.renderOrder = 1;
+    actor.huesos[CABEZA].add(sombra);
+    actor.siluetaPiezas = sombra;
   }
 
   _armar(i, modelo, resalta, { geometria, material, huesos: esqueletoBase, mano }) {
@@ -249,7 +281,7 @@ export class Reparto {
     }
     this.grupo.add(cuerpo);
     this.actores[i] = {
-      silueta, mano: null, agarre: new Vector3(...mano), cuerpo, eje, huesos, esqueleto, modelo, postura: new Postura(huesos.length),
+      silueta, siluetaPiezas: null, propios: [], mano: null, agarre: new Vector3(...mano), cuerpo, eje, huesos, esqueleto, modelo, postura: new Postura(huesos.length),
       caderaY: huesos[0].position.y, caderaZ: huesos[0].position.z, giro: 0, meta: 0, x: 0, z: 0, paso: 0, prisa: 1, gesto: 'quieto', reloj: i * 1.7, nuevo: true,
     };
   }
@@ -299,6 +331,7 @@ export class Reparto {
       a.cuerpo.visible = cerca && !a.oculto;
       if (a.mano) a.mano.visible = a.cuerpo.visible && Boolean(a.enMano);
       if (!a.cuerpo.visible) continue;
+      if (a.siluetaPiezas) a.siluetaPiezas.visible = a.silueta.visible;
       a.reloj += dt;
       let falta = (a.meta - a.giro) % (2 * Math.PI);
       if (falta > Math.PI) falta -= 2 * Math.PI;

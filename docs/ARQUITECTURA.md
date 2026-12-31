@@ -54,7 +54,7 @@ p.actualizar(dt, mx, my)                    # mx, my en [-1, 1]: joystick analó
 | `pesos`, `piezas_hoy` | int | |
 | `jugador` | Jugador | `x, y, dir, moviendo, paso, capa` (`capa` 0 = superficie, 1 = túnel) |
 | `guardias` | list | `x, y, dir, angulo (rad; 0 = derecha, crece hacia abajo como en el canvas), moviendo, paso, estado ('patrulla','busca','persigue'), nombre, rango` |
-| `presos` | list | `x, y, dir, moviendo, paso, id, nombre`. Doña Chela no está aquí: es `TENDERA` en los datos |
+| `presos` | list | `x, y, dir, moviendo, paso, id, nombre`. Chucho (`TENDERO` en los datos) atiende la chaza |
 | `mapa` | Mapa | `caracter(x, y)`, `puerta_abierta(x, y)`, `malla_cortada(x, y)`, `cortes` (lista de `(x, y)`), `puertas` (lista de `(x, y, tipo)`), `esculcado(x, y)` |
 | `tunel` | Tunel | `golpes` 0–3, `abierto`, `tapado`, `cavadas` (lista de `(x, y)`), `es_cavada(x, y)` |
 | `cama_muneco` | bool | hay muñeco en la cama |
@@ -131,13 +131,13 @@ p.plan() -> [{'ruta':'tunel','nombre':str,'pasos':[{'texto','hecho'}]}, {'ruta':
 | Trabajar | en un banco (`b`) durante `trabajo`: 3 s, −3 de energía, + `PAGO_PIEZA`; máximo `PIEZAS_POR_DIA`. La sexta pieza baja la sospecha 15 |
 | Dormir | en la cama propia de noche, sin persecución, sin el hueco a la vista y sin el muñeco puesto: salta a las 06:00 y energía 100. La sospecha baja 2.5 por cada segundo saltado. Amanecer sin dormir: energía +15 |
 | Esculcar | 0.9 s. Cada contenedor tiene 1 objeto al día. Con el bolso lleno, avisa y el objeto se queda |
-| Tienda | Doña Chela atiende en `patio` y `libre`; el resto del tiempo está cerrada |
+| Tienda | Chucho atiende en `patio` y `libre`, cuando ya llegó al puesto; el resto del tiempo está cerrada |
 | Energía | baja 0.10/s caminando y lo que cuesta cada acción; nada más. `usar` comida con 100 no la gasta. Entre 0 y 100 siempre |
 | Fin del día | en 1800 → día + 1, minuto 360, botín y tienda nuevos, puertas abiertas |
 | Puntaje | `max(100, 2000 - 150 * (dias - 1) - 200 * atrapado)` |
 
 ## Escena 3D
-Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.md`](ARTE3D.md)) y `herramientas/generar_modelos.py` los empaca en `recursos/modelos.bin`: vértices de 16 bits, normal, color, brillo propio y metal, comprimidos con gzip. El color va en cada vértice, con la sombra de contacto ya calculada. Solo tienen texturas los cuerpos base de `recursos/cuerpos/`.
+Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.md`](ARTE3D.md)) y `herramientas/generar_modelos.py` los empaca en `recursos/modelos.bin`: vértices de 16 bits, normal, color, brillo propio y metal, comprimidos con gzip. El color va en cada vértice, con la sombra de contacto ya calculada. Solo tienen texturas los cuerpos de los personajes, en `recursos/cuerpos/`.
 
 | Pieza | Qué hace |
 |---|---|
@@ -145,8 +145,10 @@ Los modelos se escriben en Python (`herramientas/arte3d/`, contrato en [`ARTE3D.
 | `juego/ui/mundo.py` | En cada cuadro le cuenta a la escena dónde está cada quien, qué gesto hace, con qué luz y qué marcas lleva |
 | `escena/escena.js` | Cámara, luces, conos de visión, reflectores, ayudas y calidad. Es la única puerta: `juego/ui` no usa three.js directamente |
 | `escena/bloques.js` | Funde las piezas fijas en bloques de 8×8 casillas: el mapa entero son unas pocas llamadas de dibujo |
-| `escena/cuerpos.js` | Lee los cuerpos base con texturas (GLB): huesos por nombre, pivotes del archivo, color, normales y rugosidad |
+| `escena/cuerpos.js` | Lee los cuerpos con texturas (GLB): huesos por nombre, pivotes del archivo, color, normales y rugosidad |
 | `escena/actores.js` | Personajes con 11 huesos y poses calculadas (caminar, cavar, comer, dormir, correr…), herramienta en la mano y silueta detrás de los muros |
+| `escena/rostro.js` | Pinta la cara de cada personaje y arma sus piezas con volumen (pelo, gafas, sombrero, máscara) a partir de lo que describe `juego/nucleo/rostros.py` |
+| `escena/espejo.js` | Los bustos: el que gira en «Personalizar» y los retratos de los paneles, que se dibujan una vez y se guardan en memoria |
 | `escena/planta.js` | Lo que se calcula sobre la cuadrícula: hasta dónde llega la vista y el mapa de luz de las lámparas |
 | `escena/material.js` | Luz y sombreado, compartidos con el visor de modelos |
 

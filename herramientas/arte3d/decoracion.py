@@ -324,7 +324,7 @@ def aviso_sonria():
 
 
 def aviso_fiado():
-    """Cartón escrito a mano por Doña Chela."""
+    """Cartón escrito a mano por Chucho."""
     y = 0.80
     cartas = unir(
         calco([(-0.46, y - 0.24), (0.44, y - 0.26), (0.46, y + 0.23), (0.10, y + 0.25), (-0.45, y + 0.24)], 'madera_clara'),

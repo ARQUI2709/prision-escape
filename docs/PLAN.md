@@ -1,6 +1,6 @@
 # Fuga del Patio 4 — Plan de desarrollo
 
-Estado: v2 en nivel 10/11 · falta probar en teléfonos reales y publicar · Última actualización: 2026-12-31
+Estado: v2 en nivel 10/11 · falta probar en teléfonos reales · Rostros (v0.3): niveles 1–3 aprobados, pantalla «Personalizar» y rostros en grupo aprobados; apodo y retratos aprobados; portada e íconos rehechos con la cara que escogió David · Última actualización: 2026-12-31
 
 ## 1. Misión
 - **Problema:** tener un juego de fuga con estrategia y planeación que se pueda jugar en el iPhone en ratos cortos, sin instalar nada desde una tienda.
@@ -28,6 +28,12 @@ Estado: v2 en nivel 10/11 · falta probar en teléfonos reales y publicar · Úl
   5. Al cerrar y volver a abrir, la partida continúa donde iba.
   6. Se juega fluido (30 cuadros por segundo o más) en un iPhone real.
   7. Cuatro teléfonos entran con un código, se fugan juntos, y quien se cae vuelve a su puesto.
+
+### Rostros (v0.3, aprobado el 2026-12-31)
+- **Misión:** cada jugador tiene su cara y cada partida trae presos y guardias distintos; todo en el teléfono y sin conexión.
+- **Fuera de alcance:** fotos reales, cambiar uniforme o cuerpo, compartir rostros fuera de la sala.
+- **Terminado cuando:** (1) el rostro se conserva al cerrar y abrir; (2) una partida guardada muestra las mismas caras; (3) ninguna combinación atraviesa la cabeza ni se sale del gorro; (4) todos los guardias llevan gorro.
+- **Avance:** hecho: generador, 25 piezas (cinco son máscaras: solo salen si se escogen), cuerpos nuevos en el juego, chaza de Chucho y pantalla «Personalizar» con su guardado (`herramientas/probar_personalizar.cjs`). En grupo, los demás ven el rostro de cada quien. Los retratos de diálogos, tienda, pausa, calabozo, gavilla, ayuda y mapa muestran esas mismas caras. Portada e íconos rehechos y modelos viejos retirados. Falta: probar en teléfonos reales.
 
 ## 2. Diseño (flujo)
 ```mermaid
@@ -75,7 +81,11 @@ flowchart TD
   L -- Sí --> B[Boleta de grupo] --> S
 ```
 
+**Personalizar:** Título → Personalizar (cabeza 3D que gira con el dedo, una pestaña por parte, «al azar») → ¿Guardar? → teléfono. Nueva partida → ¿hay un rostro guardado y válido? sí: se usa · no: sale al azar. La semilla de la partida genera presos y guardias.
+
 ## 3. Arquitectura
+**Rostros:** el catálogo, el azar y la validación viven en Python (`juego/datos/rostros.py`, `juego/nucleo/rostros.py`); `escena/rostro.js` los dibuja. Las máscaras llevan dibujo y relieve, y tapan lo que cubren. Van pintados ojos, cejas, boca, marcas y barba corta; con volumen, nariz, pelo, barba larga, gafas, sombreros y aretes.
+
 Detalle completo y contrato entre capas en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 - **Stack:** Python con MicroPython (WebAssembly) + three.js para la escena 3D + HTML para HUD y paneles + PeerJS (WebRTC) para jugar en grupo.
 - **Arte:** los modelos se escriben como código en Python y se empacan en un solo archivo. Guía en [`ARTE3D.md`](ARTE3D.md).
@@ -95,7 +105,10 @@ Detalle completo y contrato entre capas en [`ARQUITECTURA.md`](ARQUITECTURA.md).
 | Objeto | nombre, desc, prohibido, usos, precio, energia | `datos/objetos.py` |
 | Actividad | inicio, id, nombre, zonas, momento | `datos/horario.py` |
 
+- **Rostro:** 14 números, uno por parte. El propio va en `localStorage`, clave `fuga-patio-4-rostro`. El apodo va con los ajustes, y sale ya escrito en la sala. Los rostros de presos y guardias no se guardan: salen de la clave `rostros` de la partida (la semilla).
+
 ## 6. Reglas y validaciones
+- Un rostro dañado se descarta y sale otro al azar. Las opciones nuevas del catálogo van siempre al final. Todo guardia lleva gorro.
 Tabla completa con casos límite en [`ARQUITECTURA.md`](ARQUITECTURA.md#reglas-del-juego).
 
 ## 7. Procesos repetitivos
@@ -110,14 +123,15 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - `herramientas/partida_en_pantalla.cjs` juega partidas completas usando solo joystick, botones y paneles. Ganó por ambas rutas, sin errores.
 - `herramientas/partida_en_grupo.cjs` une 4 páginas del juego: entran por enlace y por código, juegan, uno cae al calabozo, a otro se le corta y vuelve, otro se va, se fugan, arrancan otra y retoman una guardada.
 
-## 10. Pruebas — 342/342 superadas
+## 10. Pruebas — 675/675 superadas
 | Qué | Resultado |
 |---|---|
-| Reglas de la lógica, cooperativo, fotos y red (pytest) | 342/342 |
-| Las mismas pruebas dentro de MicroPython | 342/342 |
+| Reglas de la lógica, cooperativo, fotos, red y rostros, dentro de MicroPython | 358/358 |
+| Cuerpos con texturas y piezas de los rostros | 176/176 |
+| «Personalizar», apodo y retratos, usando la pantalla | 70/70 |
 | Partida completa en pantalla: túnel (vertical) y malla (horizontal) | Ganadas las dos |
 | Red con PeerJS entre 4 páginas, servidor de señales local | 28/28 |
-| Partida en grupo en 4 páginas, usando la pantalla | 32/33 en Windows (2.1.0 y 2.0.1 por igual): al retomar una partida de grupo guardada no aparece «Crear una sala»; por revisar |
+| Partida en grupo en 4 páginas, usando la pantalla | 41/41 |
 | Costo de dibujar los 17 personajes a la vez, 2.1.0 frente a 2.0.1 (Intel UHD 630) | 10,8 ms frente a 10,1 ms por cuadro (mediana de 3 tandas) |
 | Equilibrio en grupo: 2, 3 y 4 jugadores, 16 semillas por ruta | Ganadas 94 de 96; túnel 3–4 días, malla casi siempre 2–6 |
 | Corrimiento del invitado con 100 ms de ida y vuelta | Máximo 1,04 casillas; se corrige en 0,32 s |
@@ -129,11 +143,12 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 
 ## 11. Entrega y mantenimiento
 - **URL prevista:** https://arqui2709.github.io/prision-escape/ (requiere activar Pages, ver README).
-- **Versión:** 2.2.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
+- **Versión:** 0.3.0, candidata hasta probarla en un iPhone y en grupo con dos teléfonos, uno en wifi y otro en datos.
 - **Respaldos:** el código está en GitHub. La partida vive solo en el teléfono; borrar los datos de Safari o desinstalar la app la elimina.
 - **Revisión periódica:** probar tras cada versión mayor de iOS. MicroPython, three.js, PeerJS y las tipografías están copiados en el repositorio. Lo único que depende de un tercero es encontrarse en grupo: si el servicio público de PeerJS cambia o cierra, ese modo deja de funcionar y el de un jugador sigue igual.
 
 ## Registro de decisiones
+- 2026-12-31 — La versión pasa de 2.2.0 a 0.3.0 — pedido expreso: el juego aún no se ha publicado. Las anteriores conservan su número.
 - 2026-12-29 — Lógica del juego en Python dentro del navegador — es el lenguaje pedido, e iOS no ejecuta Python de forma nativa.
 - 2026-12-29 — Una cárcel completa como v1 — permite jugar de principio a fin antes de crecer.
 - 2026-12-29 — Vertical y horizontal — pedido expreso; obliga a diseñar y probar dos interfaces.
@@ -155,3 +170,6 @@ Ver la API en [`ARQUITECTURA.md`](ARQUITECTURA.md#api-del-núcleo-juegonucleopar
 - 2026-12-30 — Rostros y detalles de la ropa pintados sobre el cuerpo — en relieve se veían extraños.
 - 2026-12-30 — Codos y rodillas articulados — las animaciones se veían robóticas. El límite por personaje sube de 5000 a 7000 triángulos.
 - 2026-12-31 — Tres cuerpos base en GLB con texturas y sin límite de triángulos — pedido expreso; los personajes actuales siguen con color por vértice. Los pivotes salen del archivo, no de `humano.py`.
+- 2026-12-31 — `preso-juego` y `guardia-juego` reemplazan a los personajes anteriores, con rostro generado — aprobado. Los rasgos ligados al apodo (las pecas de Pecas, el pelo rubio de El Mono) no cambian.
+- 2026-12-31 — Chucho atiende la chaza en lugar de Doña Chela — pedido expreso; es un preso más, así que hay que esperar a que llegue al puesto.
+- 2026-12-31 — En grupo, los demás ven tu rostro — aprobado; a la sala solo viajan 14 números.

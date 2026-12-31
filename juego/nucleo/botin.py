@@ -1,4 +1,4 @@
-"""Qué hay cada día en los contenedores y en la chaza de Doña Chela."""
+"""Qué hay cada día en los contenedores y en la chaza de Chucho."""
 from juego.datos.objetos import ARTICULOS_TIENDA, BOTIN, OBJETOS
 from juego.nucleo.mapa import LISTA_CONTENEDORES
 

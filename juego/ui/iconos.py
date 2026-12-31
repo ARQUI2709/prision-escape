@@ -1,7 +1,8 @@
 """Íconos de la interfaz: trazos SVG y retratos en 3D de objetos y personajes."""
 from juego.datos.iconos3d import COLUMNAS, FILAS, PUESTOS
-from juego.datos.mapa_patio4 import PRESOS, TENDERA
+from juego.datos.mapa_patio4 import PRESOS
 
+PUNTOS_RETRATO = 256
 JUGADORES = ('jugador', 'jugador2', 'jugador3', 'jugador4')
 
 # Dibujos en una cuadrícula de 24. `f` se rellena; `t` es un trazo grueso de puntas redondas.
@@ -29,6 +30,8 @@ DIBUJOS = {
             '<path class="t" stroke-width="2.6" d="m17 9.5 5 5m0-5-5 5"/>',
     'libro': '<path fill-rule="evenodd" d="M5.2 1.8A2.7 2.7 0 0 0 2.5 4.5v14.7a3 3 0 0 0 3 3h14.3a1.7 1.7 0 0 0 0-3.4V3.5a1.7 1.7 0 0 0-1.7-1.7Zm.4 17h11v1.5H5.6a.8.8 0 0 1 0-1.5ZM11 5.3c2 0 3.5 1.1 3.5 2.9 0 1.3-.7 2-1.6 2.6-.6.4-.7.6-.7 1a1.2 1.2 0 0 1-2.4 0c0-1.5.9-2.3 1.7-2.8.5-.3.6-.5.6-.8 0-.4-.4-.7-1.1-.7-.6 0-1 .2-1.4.7a1.2 1.2 0 0 1-1.9-1.5C8.5 5.8 9.6 5.3 11 5.3Zm0 8.9a1.4 1.4 0 1 1 0 2.8 1.4 1.4 0 0 1 0-2.8Z"/>',
     'puerta': '<path fill-rule="evenodd" d="M4.7 1.5a1.7 1.7 0 0 0-1.7 1.7V20.5h-.4a1 1 0 0 0 0 2h18.8a1 1 0 0 0 0-2H21V3.2a1.7 1.7 0 0 0-1.7-1.7Zm2 3h2.2v16H6.7Zm4.2 0h2.2v16h-2.2Zm4.2 0h2.2v16h-2.2Z"/>',
+    'cara': '<path fill-rule="evenodd" d="M12 1.6A10.4 10.4 0 1 0 12 22.4 10.4 10.4 0 0 0 12 1.6ZM8.3 7.6a1.7 2.1 0 1 1 0 4.2 1.7 2.1 0 0 1 0-4.2Zm7.4 0a1.7 2.1 0 1 1 0 4.2 1.7 2.1 0 0 1 0-4.2ZM7 14.3h10a5.2 5.2 0 0 1-10 0Z"/>',
+    'dado': '<path fill-rule="evenodd" d="M6 2h12a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4Zm1.7 3.8a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Zm8.6 8.6a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8ZM12 10.1a1.9 1.9 0 1 0 0 3.8 1.9 1.9 0 0 0 0-3.8Z"/>',
     'personas': '<circle cx="8" cy="7" r="4.2"/><path d="M8 12.6c-4 0-6.8 2.5-6.8 6.2 0 1.3 1 2.2 2.2 2.2h9.2c1.2 0 2.2-.9 2.2-2.2 0-3.7-2.8-6.2-6.8-6.2Z"/>'
                 '<path opacity=".62" d="M16.6 3.3a3.7 3.7 0 0 1 0 7.4 3.6 3.6 0 0 1-2.7-1.2 6 6 0 0 0-.2-5.1 3.6 3.6 0 0 1 2.9-1.1Zm.3 8.7c3.4 0 5.9 2.3 5.9 5.7 0 1.1-.8 1.9-1.9 1.9h-4.1c0-2.8-1.2-5.2-3.2-6.7a7 7 0 0 1 3.3-.9Z"/>',
 }
@@ -54,7 +57,7 @@ def objeto_html(id_objeto: str, escala: int = 3) -> str:
 
 def cara_de(nombre: str) -> str:
     """Modelo del personaje que se llama así, o '' si no tiene retrato."""
-    for persona in PRESOS + (TENDERA,):
+    for persona in PRESOS:
         if persona['nombre'] == nombre:
             return persona['id']
     if nombre.startswith('Guardia '):
@@ -66,5 +69,8 @@ def cara_de(nombre: str) -> str:
 
 
 def retrato_html(quien: str, lado: int = 104, clase: str = '') -> str:
-    """Busto de un personaje: `quien` es el nombre de su modelo ('jugador2', 'efrain', 'guardia_tapias'…)."""
-    return icono3d_html(quien, lado, 'busto ' + clase) if quien in PUESTOS else ''
+    """Busto de un personaje: 'yo', 'jugador2'…, 'efrain', 'guardia_tapias'… Lo pinta paneles.py, con la cara de esta partida."""
+    if not quien:
+        return ''
+    return (f'<canvas class="busto {clase}" data-retrato="{quien}" width="{PUNTOS_RETRATO}" height="{PUNTOS_RETRATO}" '
+            f'style="width:{lado}px;height:{lado}px" aria-hidden="true"></canvas>')

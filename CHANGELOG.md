@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.3.0 — sin publicar
+La numeración pasa a 0.x porque el juego todavía no se ha publicado. Las versiones 1.0.0 a 2.2.0 de abajo son anteriores a esta y conservan su número.
+
+- Generador de rostros: piel, pelo, ojos, cejas, nariz, boca, barba, marcas, gafas, sombreros, aretes y máscaras, ajustados a la cabeza.
+- Pantalla «Personalizar»: armas tu cara y tu apodo, y quedan guardados en el teléfono.
+- Presos y guardias estrenan cuerpos con texturas, y cada partida les genera la cara. Los presos conservan el rasgo de su apodo y los guardias siempre llevan gorra.
+- En grupo, los demás ven tu rostro.
+- Los retratos de diálogos, tienda, pausa, calabozo, gavilla, ayuda y mapa muestran la cara que cada quien tiene en esa partida.
+- Chucho atiende la chaza en lugar de Doña Chela. Las partidas guardadas siguen sirviendo.
+- Portada e íconos de la app con los personajes nuevos. Se retiran los modelos anteriores de presos y guardias.
+
 ## 2.2.0 — sin publicar
 - Tres cuerpos base con texturas de color, normales y rugosidad: `humano`, `preso-juego` y `guardia-juego`. Ningún personaje los usa todavía.
 

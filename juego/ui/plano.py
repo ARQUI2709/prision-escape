@@ -1,7 +1,6 @@
 """El mapa dibujado a mano que acompaña al plan de fuga."""
 import js
 
-from juego.datos.iconos3d import CELDA, HOJA, PUESTOS
 from juego.datos.mapa_patio4 import FILAS, HUECO, NOMBRES_ZONA, ZONAS
 from juego.ui.iconos import JUGADORES
 
@@ -25,36 +24,11 @@ ROTULOS = {
 }
 CORTOS = {'guardias': 'Guardias'}
 RADIO_PIN, ALTO_PIN = 60, 92
-
-
-class _Hoja:
-    """Imagen con las caras. Si el plano se pinta antes de que cargue, se repite al llegar."""
-
-    def __init__(self):
-        self.imagen = None
-        self.pendiente = None       # (lienzo, partida)
-
-    def lista(self) -> bool:
-        return self.imagen is not None and self.imagen.complete and self.imagen.naturalWidth > 0
-
-    def pedir(self):
-        if self.imagen is None:
-            self.imagen = js.Image.new()
-            self.imagen.addEventListener('load', self._al_cargar)
-            self.imagen.src = HOJA
-
-    def _al_cargar(self, _evento):
-        if self.pendiente and self.pendiente[0].isConnected:
-            dibujar_plano(self.pendiente[0], self.pendiente[1])
-        self.pendiente = None
-
-
-_hoja = _Hoja()
 _trazos = {}                # tramos rectos del mapa por grupo de letras: se calculan una sola vez
 
 
-def dibujar_plano(lienzo, partida):
-    """Plano con las zonas, los cortes y el túnel de la partida, y dónde está cada jugador."""
+def dibujar_plano(lienzo, partida, retrato):
+    """Plano con las zonas, los cortes y el túnel de la partida, y dónde está cada jugador. `retrato`: da el lienzo con la cara de alguien (Mundo.retrato)."""
     ctx = lienzo.getContext('2d')
     ctx.clearRect(0, 0, ANCHO_PLANO, ALTO_PLANO)
     ctx.lineCap = ctx.lineJoin = 'round'
@@ -69,10 +43,7 @@ def dibujar_plano(lienzo, partida):
     _puertas_y_cortes(ctx, partida.mapa)
     _dibujar_tunel(ctx, partida.tunel)
     _dibujar_rotulos(ctx)
-    _dibujar_jugadores(ctx, partida)
-    if not _hoja.lista():
-        _hoja.pendiente = (lienzo, partida)
-        _hoja.pedir()
+    _dibujar_jugadores(ctx, partida, retrato)
 
 
 # --- Trazo a mano ---
@@ -241,14 +212,14 @@ def _dibujar_rotulos(ctx):
         ctx.restore()
 
 
-def _dibujar_jugadores(ctx, partida):
+def _dibujar_jugadores(ctx, partida, retrato):
     for otro in getattr(partida, 'companeros', ()):
         if otro.estado != 'libre':
-            _pin(ctx, JUGADORES[otro.i], otro.x, otro.y, 48, '#1f6a63')
-    _pin(ctx, JUGADORES[getattr(partida, 'yo', 0)], partida.jugador.x, partida.jugador.y, RADIO_PIN, LADRILLO)
+            _pin(ctx, retrato(JUGADORES[otro.i]), otro.x, otro.y, 48, '#1f6a63')
+    _pin(ctx, retrato('yo'), partida.jugador.x, partida.jugador.y, RADIO_PIN, LADRILLO)
 
 
-def _pin(ctx, quien: str, x: float, y: float, radio: int, tono: str):
+def _pin(ctx, cara, x: float, y: float, radio: int, tono: str):
     """Chinche con la cara de alguien, clavada donde está."""
     px, py = _punto(x, y)
     alto = ALTO_PIN * radio / RADIO_PIN
@@ -269,10 +240,8 @@ def _pin(ctx, quien: str, x: float, y: float, radio: int, tono: str):
         ctx.arc(px, cy, r, 0, VUELTA)
         ctx.fillStyle = color
         ctx.fill()
-    if _hoja.lista() and quien in PUESTOS:
-        columna, fila = PUESTOS[quien]
-        ctx.save()
-        ctx.clip()              # el último círculo: la cara no se sale del chinche
-        lado = radio * 2
-        ctx.drawImage(_hoja.imagen, columna * CELDA, fila * CELDA, CELDA, CELDA, px - radio, cy - radio * 0.98, lado, lado)
-        ctx.restore()
+    ctx.save()
+    ctx.clip()                  # el último círculo: la cara no se sale del chinche
+    lado = radio * 2.5          # solo la cabeza
+    ctx.drawImage(cara, px - lado / 2, cy - lado * 0.47, lado, lado)
+    ctx.restore()

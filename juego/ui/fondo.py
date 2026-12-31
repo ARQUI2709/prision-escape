@@ -2,7 +2,7 @@
 
 Aquí solo se decide; quien dibuja es escena/. Cada pieza tiene una clave, y ponerla otra vez la reemplaza.
 """
-from juego.datos.mapa_patio4 import ALTO, ANCHO, CAMA, ESCONDITE, FILAS, HUECO, ROCAS, TAPAN_VISTA, TENDERA, ZONAS
+from juego.datos.mapa_patio4 import ALTO, ANCHO, CAMA, CHAZA, ESCONDITE, FILAS, HUECO, ROCAS, TAPAN_VISTA, ZONAS
 
 SUPERFICIE, SUBSUELO = 0, 1
 MUROS = '#M'
@@ -197,7 +197,7 @@ class Fondo:
             self._armar_mueble(letra, x, y)
         elif letra == 'c' and (x, y) != CAMA:
             self._poner('mueble', x, y, 'cama')
-        elif letra == 'z' and (x, y) == (TENDERA['x'], TENDERA['y']):
+        elif letra == 'z' and (x, y) == CHAZA:
             self._poner('mueble', x, y, 'chaza')
 
     def _armar_mueble(self, letra: str, x: int, y: int):

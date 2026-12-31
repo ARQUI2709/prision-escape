@@ -4,7 +4,7 @@ from juego.ui.navegador import por_id
 from juego.ui.plano import dibujar_plano
 
 ESPERA = 260        # ms sin aceptar toques al abrir: el toque que abrió no debe caer en un botón
-OBLIGATORIOS = ('titulo', 'calabozo', 'victoria', 'dialogo', 'sala', 'fin_grupo')    # no se cierran con Esc ni tocando fuera
+OBLIGATORIOS = ('titulo', 'calabozo', 'victoria', 'dialogo', 'sala', 'fin_grupo', 'rostro')    # no se cierran con Esc ni tocando fuera
 EN_GRUPO = ('sala', 'novedad', 'fin_grupo')     # los arma en_linea.py
 
 
@@ -59,7 +59,13 @@ class Paneles:
         self.pintado = self._html()
         self.nodo.innerHTML = self.pintado
         if self.abierto == 'plan':
-            dibujar_plano(por_id('plano'), self.app.partida)
+            dibujar_plano(por_id('plano'), self.app.partida, self.app.mundo.retrato)
+        huecos = self.nodo.querySelectorAll('[data-retrato]')
+        for i in range(huecos.length):
+            retrato = self.app.mundo.retrato(str(huecos[i].dataset.retrato))
+            huecos[i].getContext('2d').drawImage(retrato, 0, 0)
+        if huecos.length or self.abierto == 'plan':
+            self.app.quieto = False         # los retratos se toman en el lienzo del juego: hay que volver a dibujarlo
 
     def esta_al_dia(self) -> bool:
         return self._html() == self.pintado
@@ -83,6 +89,8 @@ class Paneles:
         if nombre == 'titulo':
             return vistas.titulo(app.guardada, app.danada, app.record, app.ajustes.sonido,
                                  app.ofrecer_instalar, self.confirmando)
+        if nombre == 'rostro':
+            return app.personalizar.html()
         if nombre == 'dialogo':
             return vistas.dialogo(self.dialogos[0][0], self.dialogos[0][1], len(self.dialogos) - 1)
         if nombre == 'bolso':
@@ -191,6 +199,10 @@ class Paneles:
 
     def _al_amanecer(self, _dato):
         self.app.amanecer()
+
+    def _al_rostro(self, dato):
+        self.app.sonido.tocar('boton')
+        self.app.personalizar.pulsar(dato)
 
     def _al_sala(self, dato):
         self.app.sonido.tocar('boton')

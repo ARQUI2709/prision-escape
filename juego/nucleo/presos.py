@@ -1,7 +1,8 @@
 """Los otros presos: cada uno va a su puesto según el momento del día."""
-from juego.datos.mapa_patio4 import ANCHO, PRESOS, PUNTOS_LIBRE, PUNTOS_PATIO
+from juego.datos.mapa_patio4 import ANCHO, CHAZA, PRESOS, PUNTOS_LIBRE, PUNTOS_PATIO, TENDERO
 from juego.nucleo.movimiento import direccion
 from juego.nucleo.personaje import Personaje
+from juego.nucleo.reglas import ACTIVIDADES_TIENDA
 
 _VELOCIDADES = (2.7, 3.0, 3.3, 2.9, 3.1, 2.8, 3.2)
 _PUESTO_FIJO = {'conteo': 'conteo', 'comida': 'comedor', 'trabajo': 'taller', 'noche': 'celda'}
@@ -28,9 +29,12 @@ class Preso(Personaje):
 
     def cambiar_momento(self, momento: str, ocupados: list, azar):
         """Nuevo destino. Sale con un retraso al azar para que no caminen todos a la vez."""
-        self.pasea = momento not in _PUESTO_FIJO
+        atiende = self.id == TENDERO and momento in ACTIVIDADES_TIENDA
+        self.pasea = momento not in _PUESTO_FIJO and not atiende
         self.espera = azar.decimal(0.2, 2.5)
-        if self.pasea:
+        if atiende:
+            self.destino = CHAZA
+        elif self.pasea:
             self._pasear(momento, ocupados, azar)
         else:
             self.destino = self._datos[_PUESTO_FIJO[momento]]
@@ -66,7 +70,9 @@ class Preso(Personaje):
     def _acomodarse(self):
         """Mira hacia donde tiene sentido: el centro del pasillo o la mesa."""
         fila = self.destino[1]
-        if self.destino == self._datos['conteo']:
+        if self.destino == CHAZA:
+            self.dir = 0
+        elif self.destino == self._datos['conteo']:
             self.dir = 0 if fila < _FILA_PASILLO else 3
         elif self.destino != self._datos['celda']:
             self.dir = 0 if fila < _FILA_MESAS else 3
@@ -75,6 +81,14 @@ class Preso(Personaje):
 
     def a_dict(self) -> dict:
         return {'x': self.x, 'y': self.y, 'dir': self.dir}
+
+
+def hay_tendero(presos: list) -> bool:
+    """¿Ya está detrás del mostrador quien atiende la chaza?"""
+    for preso in presos:
+        if preso.id == TENDERO:
+            return (int(preso.x), int(preso.y)) == CHAZA
+    return False
 
 
 def crear_presos() -> list:

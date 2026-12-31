@@ -3,21 +3,20 @@ from math import atan2
 
 import js
 
-from juego.datos.mapa_patio4 import CAMA, FILAS, PRESOS, TENDERA
+from juego.datos.mapa_patio4 import CAMA, CHAZA, FILAS, GUARDIAS, PRESOS, TENDERO
+from juego.nucleo import rostros
 from juego.ui.fondo import LUZ_REFLECTOR, Fondo
+from juego.ui.iconos import JUGADORES, cara_de
 from juego.ui.navegador import movimiento_reducido
 
 CUADROS_ENTRE_REVISIONES = 6        # cada cuántos cuadros se buscan cambios en el mapa
 CUADROS_CONO = 2
 OSCURO = 0.5
-HORAS_TIENDA = ('patio', 'libre')
-JUGADORES = ('jugador', 'jugador2', 'jugador3', 'jugador4')
-MODELOS_GUARDIA = {
-    'Guardia Tapias': 'guardia_tapias', 'Guardia Bermúdez': 'guardia_bermudez', 'Guardia Quiñones': 'guardia_quinones',
-    'Guardia Pulido': 'guardia_pulido', 'Guardia Rincón': 'guardia_rincon',
-}
+CUERPO_PRESO, CUERPO_GUARDIA = 'preso-juego', 'guardia-juego'
+SEMILLA_SIN_PARTIDA = 1             # de aquí salen las caras de la ayuda cuando se abre desde el título
+AL_AZAR = 'azar'                    # en vez de un rostro: el de quien no ha hecho el suyo
 # Número de actor en la escena: 0–3 jugadores, después presos y guardias
-PRIMER_PRESO, PRIMER_GUARDIA, ACTOR_TENDERA = 4, 20, 30
+PRIMER_PRESO, PRIMER_GUARDIA = 4, 20
 GESTOS_ACCION = {
     'esculcar': 'esculcar', 'trabajar': 'golpear', 'picar': 'golpear', 'cavar': 'cavar', 'cortar': 'esculcar',
     'ganzua': 'esculcar', 'dormir': 'dormir', 'comer': 'comer',
@@ -27,9 +26,19 @@ GESTOS_ESTADO = {'calabozo': 'rendido', 'libre': 'festejar'}
 GESTOS_GUARDIA = {'patrulla': 'quieto', 'busca': 'alerta', 'persigue': 'correr'}
 MARCA_GUARDIA = {'busca': 'marca_interrogacion', 'persigue': 'marca_exclamacion'}
 ALTO_NIVEL = 0.62                   # cuánto más arriba está la cama de encima de la litera
-MOSTRADOR = 0.15                    # Doña Chela se para un poco detrás de su casilla
-ALTO_TENDERA, ALTO_META = 1.7, 1.0
+MOSTRADOR = 0.15                    # quien atiende la chaza se para un poco detrás de su casilla
+ALTO_CHAZA, ALTO_META = 1.7, 1.0
 CALIDA, DE_LINTERNA, DE_REFLECTOR, DE_TUNEL = '#ffd9a0', '#ffe6a8', '#fff2c4', '#ffb870'
+
+
+def _repartir_rostros(semilla: int) -> dict:
+    elenco = {}
+    ids = [preso['id'] for preso in PRESOS]
+    for quien, rostro in zip(ids, rostros.de_presos(semilla, ids)):
+        elenco[quien] = (CUERPO_PRESO, rostros.describir(rostro))
+    for guardia, rostro in zip(GUARDIAS, rostros.de_guardias(semilla, len(GUARDIAS))):
+        elenco[cara_de(guardia['nombre'])] = (CUERPO_GUARDIA, rostros.describir(rostro, True))
+    return elenco
 
 
 def _camas_de_presos() -> dict:
@@ -63,10 +72,13 @@ class Mundo:
         self.destacado = None           # (x, y) en casillas de lo que se puede tocar
         self.objetivo = None            # {'x', 'y', 'texto'} hacia donde apunta la flecha
         self.margenes = (0, 0, 0, 0)    # arriba, derecha, abajo, izquierda: lo que tapa el HUD, en píxeles CSS
-        self.actores = []               # nombres de modelo de los jugadores que ya están en escena
+        self.actores = []               # por puesto: el rostro con el que ese jugador está en escena, o None
         self.sin_vaiven = False
         self.espectador = False         # en grupo: el jugador no está en juego y mira a los demás
         self.seguido = None             # a quien sigue la cámara
+        self.mi_rostro = None           # el que hizo la persona de este teléfono; None: al azar
+        self.elenco = {}                # quién es quién: {'efrain': (cuerpo, rostro descrito), 'guardia_tapias': …}
+        self.rostros_de_sala = {}       # puesto: rostro, o None. En grupo, el de los demás
 
     def usar_partida(self, partida):
         self.partida = partida
@@ -74,12 +86,11 @@ class Mundo:
         self.objetivo = None
         self.fondo.usar_partida(partida)
         self.actores = [None, None, None, None]
+        self.elenco = _repartir_rostros(partida.carcel.semilla_rostros)
         for n, preso in enumerate(partida.presos):
-            self.escena.crearActor(PRIMER_PRESO + n, preso.id, '')
+            self.escena.crearActor(PRIMER_PRESO + n, CUERPO_PRESO, '', self.elenco[preso.id][1])
         for n, guardia in enumerate(partida.guardias):
-            self.escena.crearActor(PRIMER_GUARDIA + n, MODELOS_GUARDIA[guardia.nombre], 'guardia')
-        self.escena.crearActor(ACTOR_TENDERA, TENDERA['id'], '')
-        self.escena.mover(ACTOR_TENDERA, TENDERA['x'] + 0.5, TENDERA['y'] + 0.5 - MOSTRADOR, 0, 0, False, 'quieto', None)
+            self.escena.crearActor(PRIMER_GUARDIA + n, CUERPO_GUARDIA, 'guardia', self.elenco[cara_de(guardia.nombre)][1])
 
     def redimensionar(self, ancho: int, alto: int):
         """Medidas en píxeles CSS."""
@@ -163,9 +174,31 @@ class Mundo:
             self._sacar_ausentes(p, yo)
 
     def _asegurar_jugador(self, i: int, resalta: str):
-        if self.actores[i] is None:
-            self.actores[i] = JUGADORES[i]
-            self.escena.crearActor(i, JUGADORES[i], resalta)
+        """Lo pone en escena, y otra vez si le cambió el rostro: llegó después que él, o en ese puesto se sentó otra persona."""
+        elegido = self._elegido(i)
+        if self.actores[i] != elegido:
+            self.actores[i] = elegido
+            self.escena.crearActor(i, CUERPO_PRESO, resalta, self._rostro_de_jugador(i))
+
+    def _elegido(self, i: int):
+        mio = self.partida is None or i == self.partida.yo
+        return (self.mi_rostro if mio else self.rostros_de_sala.get(i)) or AL_AZAR
+
+    def _rostro_de_jugador(self, i: int) -> str:
+        rostro = self._elegido(i)
+        if rostro is AL_AZAR:
+            rostro = rostros.de_jugador(self.partida.carcel.semilla_rostros if self.partida else SEMILLA_SIN_PARTIDA, i)
+        return rostros.describir(rostro)
+
+    def retrato(self, quien: str):
+        """Lienzo con el busto de `quien`: 'yo', 'jugador2'…, 'efrain' o 'guardia_tapias'. Después hay que volver a dibujar."""
+        if quien == 'yo':
+            quien = JUGADORES[self.partida.yo if self.partida else 0]
+        if quien in JUGADORES:
+            return self.escena.retrato(CUERPO_PRESO, self._rostro_de_jugador(JUGADORES.index(quien)))
+        if not self.elenco:
+            self.elenco = _repartir_rostros(SEMILLA_SIN_PARTIDA)
+        return self.escena.retrato(*self.elenco[quien])
 
     def _sacar_ausentes(self, p, yo: int):
         """Alguien dejó la sala."""
@@ -197,7 +230,9 @@ class Mundo:
             x, y, gesto = preso.x, preso.y, 'caminar'
             if not preso.moviendo:
                 gesto = 'quieto'
-                if momento == 'noche':
+                if preso.id == TENDERO and (int(x), int(y)) == CHAZA:
+                    y -= MOSTRADOR
+                elif momento == 'noche':
                     cama = self.camas.get(preso.id)
                     if cama and abs(cama[0] - x) + abs(cama[1] - y) < 3:
                         x, y, gesto = cama[0], cama[1], 'dormir'
@@ -206,7 +241,6 @@ class Mundo:
                 elif momento == 'comida':
                     gesto = 'comer'
             self.escena.mover(PRIMER_PRESO + n, x, y, preso.dir, preso.paso, preso.moviendo, gesto, None)
-        self.escena.ocultar(ACTOR_TENDERA, en_tunel or p.actividad not in HORAS_TIENDA)
 
     def _mover_guardias(self, p, en_tunel: bool, t: float):
         escena, noche = self.escena, p.oscuridad
@@ -244,7 +278,7 @@ class Mundo:
             escena.guiar(False, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
             return
         arriba, derecha, abajo, izquierda = self.margenes
-        alto = ALTO_TENDERA if (meta['x'], meta['y']) == (TENDERA['x'], TENDERA['y']) else ALTO_META
+        alto = ALTO_CHAZA if (meta['x'], meta['y']) == CHAZA else ALTO_META
         escena.guiar(True, meta['x'] + 0.5, meta['y'] + 0.5, alto, meta['guia_x'] + 0.5, meta['guia_y'] + 0.5,
                      jugador.x, jugador.y, t, arriba, derecha, abajo, izquierda)
 

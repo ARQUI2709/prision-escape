@@ -3,12 +3,13 @@
 La comparten quien corre el juego (Vista, Partida) y quien solo recibe fotos (PartidaRemota), así que aquí se
 consulta y se avisa, pero nada cambia el juego.
 """
-from juego.datos.mapa_patio4 import ESCONDITE, TENDERA
+from juego.datos.mapa_patio4 import CHAZA, ESCONDITE
 from juego.datos.objetos import CASILLAS_BOLSO, OBJETOS, PESOS_INICIALES
 from juego.datos.textos import MENSAJES
 from juego.nucleo import acciones, fabricacion, guia, reglas
 from juego.nucleo.inventario import Inventario
 from juego.nucleo.jugador import SUPERFICIE
+from juego.nucleo.presos import hay_tendero
 from juego.nucleo.vigilancia import Vigilancia, calcular_situacion
 
 MAXIMO_EVENTOS = 200
@@ -267,9 +268,9 @@ class Ficha:
         articulos = self.botin.tienda
         if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(articulos):
             return False
-        if self.actividad not in reglas.ACTIVIDADES_TIENDA:
+        if self.actividad not in reglas.ACTIVIDADES_TIENDA or not hay_tendero(self.presos):
             return False
-        if not self._cerca_de(TENDERA['x'], TENDERA['y'], reglas.ALCANCE_TIENDA):
+        if not self._cerca_de(CHAZA[0], CHAZA[1], reglas.ALCANCE_TIENDA):
             return False
         if self.pesos < OBJETOS[articulos[i]]['precio']:
             return self.rechazar(MENSAJES['sin_pesos'])

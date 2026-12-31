@@ -3,13 +3,24 @@
 // Retrata modelos con la luz del juego y fondo transparente. Lo abre herramientas/generar_iconos.py, que recibe cada foto.
 import * as T from '/motor/three.min.js';
 import { crearLuces, crearMaterial, crearUniformes, ELEVACION, HACIA_CAMARA } from '/escena/material.js';
+import { Cuerpos } from '/escena/cuerpos.js';
 import { leerModelos } from '/escena/modelos.js';
+import { armarPiezas, pintarCara } from '/escena/rostro.js';
 
-const HUESOS = ['cadera', 'torso', 'cabeza', 'brazo_izq', 'brazo_der', 'pierna_izq', 'pierna_der',
-  'codo_izq', 'codo_der', 'rodilla_izq', 'rodilla_der'];
+// Los rostros de la portada y del ícono. Las opciones están en juego/datos/rostros.py.
+const LISO = {
+  piel: '#d99468', pelo: 'corto', tinte: '#4b3024', ojos: 'vivos', iris: '#5b3620', cejas: 'gruesas', nariz: 'normal', boca: 'sonrisa',
+  barba: 'ninguna', marca: 'ninguna', gafas: 'ninguna', sombrero: 'ninguno', arete: 'ninguno', mascara: 'ninguna',
+};
+const PERSONAJES = {
+  preso: ['preso-juego', { pelo: 'corto', ojos: 'redondos', sombrero: 'gorra', boca: 'oro' }],
+  guardia: ['guardia-juego', { piel: '#f0ab89', boca: 'mueca', barba: 'bigote', sombrero: 'guardia' }],
+};
 const q = new URLSearchParams(location.search);
 const LADO = Number(q.get('lado') || 640);
 const modelos = await leerModelos(await fetch(q.get('datos')));
+const cuerpos = new Cuerpos((ruta) => fetch(`/${ruta}`), modelos.huesos.map(({ nombre }) => nombre));
+await Promise.all(Object.values(PERSONAJES).map(([cuerpo]) => cuerpos.cargar(cuerpo)));
 const r = new T.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
 r.outputColorSpace = T.SRGBColorSpace;
 r.toneMapping = T.NoToneMapping;
@@ -23,21 +34,28 @@ const enviar = async (nombre, lienzo) => {
   await fetch(`/foto/${nombre}`, { method: 'POST', body: foto });
 };
 
-/** Malla de un modelo; si es una persona, con `pose` = { hueso: [x, y, z] } en radianes. */
-function malla(nombre, material, pose) {
-  const g = modelos.geometria(nombre);
-  if (!modelos.datos(nombre).figura) return new T.Mesh(g, material);
-  const huesos = modelos.huesos.map(({ pivote, padre }) => {
-    const h = new T.Bone(), base = padre < 0 ? [0, 0, 0] : modelos.huesos[padre].pivote;
-    h.position.set(pivote[0] - base[0], pivote[1] - base[1], pivote[2] - base[2]);
+/** Personaje de los que salen en el juego. `vestir(opciones)` crea sus materiales; `pose` = { hueso: [x, y, z] } en radianes. */
+function persona(nombre, vestir, pose = {}) {
+  const [cuerpo, cambios] = PERSONAJES[nombre];
+  const { geometria, texturas, huesos: base, mano } = cuerpos.listos[cuerpo];
+  const rostro = { ...LISO, ...cambios };
+  const huesos = base.map(({ pivote, padre }) => {
+    const h = new T.Bone(), de = padre < 0 ? [0, 0, 0] : base[padre].pivote;
+    h.position.set(...pivote.map((v, e) => v - de[e]));
     return h;
   });
-  modelos.huesos.forEach(({ padre }, k) => { if (padre >= 0) huesos[padre].add(huesos[k]); });
-  const m = new T.SkinnedMesh(g, material);
+  base.forEach(({ padre }, k) => { if (padre >= 0) huesos[padre].add(huesos[k]); });
+  const m = new T.SkinnedMesh(geometria, vestir({ texturas, rostro: { piel: rostro.piel, pintura: pintarCara(rostro, 1536) } }));
   m.add(huesos[0]);
   m.bind(new T.Skeleton(huesos));
   m.frustumCulled = false;
-  for (const [hueso, giro] of Object.entries(pose || {})) huesos[HUESOS.indexOf(hueso)].rotation.set(...giro);
+  const cabeza = base.findIndex((h) => h.nombre === 'cabeza');
+  const piezas = new T.Mesh(armarPiezas(modelos, rostro, base[cabeza].pivote), vestir({ realce: 0.1 }));
+  piezas.frustumCulled = false;
+  huesos[cabeza].add(piezas);
+  for (const cosa of [m, piezas]) cosa.castShadow = cosa.receiveShadow = true;
+  for (const [hueso, giro] of Object.entries(pose)) huesos[base.findIndex((h) => h.nombre === hueso)].rotation.set(...giro);
+  m.mano = (hacia) => huesos[base.findIndex((h) => h.nombre === 'codo_der')].localToWorld(hacia.set(...mano));
   return m;
 }
 
@@ -56,8 +74,7 @@ function retratar(objeto, camara, realce, haciaCamara) {
   const luces = crearLuces(escena, u);
   luces.poner(0);
   sombras(luces.sol, 1.6);
-  const material = crearMaterial(u, { realce });
-  escena.add(objeto(material));
+  escena.add(objeto((opciones) => crearMaterial(u, { realce, ...opciones })));
   r.setSize(LADO, LADO, false);
   r.clear();
   r.render(escena, camara);
@@ -80,26 +97,21 @@ function retratarObjeto(nombre) {
   const medio = Math.max(x1 - x0, y1 - y0) / 2 / 0.90, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   Object.assign(c, { left: cx - medio, right: cx + medio, top: cy + medio, bottom: cy - medio });
   c.updateProjectionMatrix();
-  return retratar((m) => malla(nombre, m), c, 0.16, HACIA_CAMARA.clone());
+  return retratar((vestir) => new T.Mesh(g, vestir()), c, 0.16, HACIA_CAMARA.clone());
 }
 
 /** Persona: busto de frente, con el cuerpo apenas de lado y la cara hacia quien mira. */
 function retratarPersona(nombre, desdeArriba = 0.10) {
   const hacia = new T.Vector3(0, desdeArriba, 1).normalize();
   const c = new T.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 100);
-  const alto = modelos.datos(nombre).caja[4];
-  const medio = Math.max(0.47, (alto + 0.05 - 0.66) / 2);
+  const medio = 0.47;
   Object.assign(c, { left: -medio, right: medio, top: medio, bottom: -medio });
   c.updateProjectionMatrix();
   const centro = new T.Vector3(0, 0.66 + medio, 0);
   c.position.copy(hacia).multiplyScalar(20).add(centro);
   c.lookAt(centro);
   const pose = { torso: [0, 0.26, 0], cabeza: [0.02, -0.25, 0.05] };
-  return retratar((m) => {
-    const cuerpo = malla(nombre, m, pose);
-    cuerpo.castShadow = cuerpo.receiveShadow = true;
-    return cuerpo;
-  }, c, 0.30, hacia);
+  return retratar((vestir) => persona(nombre, vestir, pose), c, 0.30, hacia);
 }
 
 // --- Escenas con perspectiva: portada e ícono de la app ---
@@ -122,17 +134,16 @@ function enCuadro(c, x, y, z) {
 }
 
 /** Una capa transparente. `piezas`: [modelo, x, z, giro en grados, extra]; `focos`: [x, z, radio, fuerza, color].
-    `extra.lleva`: objetos en la mano, vistos como en su ícono: { brazo (el hueso del codo), modelo, sube, gira, escala }. */
+    `extra.lleva`: objetos en la mano, vistos como en su ícono: { modelo, corre ([x, y, z] desde la mano), gira, escala }. */
 function capa(lado, c, piezas, focos = [], { realce = 0.3, noche = 1, alcance = 8, tinte = 0 } = {}) {
   HACIA_CAMARA.copy(c.position).normalize();
   const u = crearUniformes(), escena = new T.Scene(), luces = crearLuces(escena, u);
   luces.poner(noche, tinte);
   sombras(luces.sol, alcance, 4096);
   focos.forEach(([x, z, radio, fuerza, tono], i) => { u.uFocos.value[i].set(x, z, radio, fuerza); u.uFocoColor.value[i].set(tono); });
-  const material = crearMaterial(u, { realce });
+  const vestir = (opciones) => crearMaterial(u, { realce, ...opciones }), material = vestir();
   for (const [modelo, x, z, giro = 0, extra = {}] of piezas) {
-    if (!modelos.tiene(modelo)) { console.warn(`Falta ${modelo}`); continue; }
-    const m = malla(modelo, material, extra.pose);
+    const m = modelo in PERSONAJES ? persona(modelo, vestir, extra.pose) : new T.Mesh(modelos.geometria(modelo), material);
     m.castShadow = m.receiveShadow = true;
     const grupo = new T.Group();
     grupo.add(m);
@@ -141,10 +152,9 @@ function capa(lado, c, piezas, focos = [], { realce = 0.3, noche = 1, alcance = 
     grupo.scale.setScalar(extra.escala || 1);
     escena.add(grupo);
     grupo.updateMatrixWorld(true);
-    for (const { brazo, modelo: cosa, sube, gira, escala } of extra.lleva || []) {
-      if (!modelos.tiene(cosa)) continue;
-      const mano = m.skeleton.bones[HUESOS.indexOf(brazo)].localToWorld(new T.Vector3(-0.047, -0.13 - sube, 0.02));
-      const objeto = malla(cosa, material), [x0, y0, z0, x1, y1, z1] = modelos.datos(cosa).caja;
+    for (const { modelo: cosa, corre, gira, escala } of extra.lleva || []) {
+      const mano = m.mano(new T.Vector3()).add(new T.Vector3(...corre));
+      const objeto = new T.Mesh(modelos.geometria(cosa), material), [x0, y0, z0, x1, y1, z1] = modelos.datos(cosa).caja;
       objeto.position.set(-(x0 + x1) / 2, -(y0 + y1) / 2, -(z0 + z1) / 2);
       objeto.castShadow = true;
       const vista = new T.Group(), giro3 = new T.Group();
@@ -221,7 +231,7 @@ function hacerPortada(L) {
   }
   patio.push(['letrero_patio4', -2.2, -8.88], ['ventana_prendida', -4.6, -8.88], ['ventana_prendida', 0.6, -8.88], ['ventana_prendida', 5, -8.88]);
   patio.push(['torre', 1.95, -4.2, -82], ['tablero_aro', -4, -8.8], ['banca_patio_izq', -2.4, -4.4, 20], ['banca_patio_der', -1.45, -4.75, 20]);
-  patio.push(['marca_interrogacion', -2.62, -2.3, -45, { y: 1.72 }], ['guardia_bermudez', -2.62, -2.3, -50, { pose: { brazo_der: [-0.95, 0, 0], codo_der: [-0.45, 0, 0], codo_izq: [-0.6, 0, 0], torso: [0.1, 0, 0], cabeza: [0, 0.25, 0], pierna_izq: [-0.45, 0, 0], rodilla_izq: [0.25, 0, 0], pierna_der: [0.25, 0, 0], rodilla_der: [0.35, 0, 0] } }]);
+  patio.push(['marca_interrogacion', -2.62, -2.3, -45, { y: 1.72 }], ['guardia', -2.62, -2.3, -50, { pose: { brazo_der: [-0.95, 0, 0], codo_der: [-0.45, 0, 0], codo_izq: [-0.6, 0, 0], torso: [0.1, 0, 0], cabeza: [0, 0.25, 0], pierna_izq: [-0.45, 0, 0], rodilla_izq: [0.25, 0, 0], pierna_der: [0.25, 0, 0], rodilla_der: [0.35, 0, 0] } }]);
   p.drawImage(capa(L, c, patio, [[1.95, -4.2, 3.4, 0.55, '#ffcf8a'], [-2.9, -2.0, 2.4, 0.95, '#ffe6a8'], [-2.5, -9, 4, 0.5, '#ffc27a'], [4, -9, 3, 0.4, '#ffc27a']], { realce: 0.5 }), 0, 0);
   velo(0.42, 0.85, 'rgba(60,54,120,0)', 'rgba(60,54,120,.26)', 'rgba(60,54,120,0)');
   // Haz del reflector
@@ -254,8 +264,8 @@ function hacerPortada(L) {
     brazo_izq: [-0.45, 0, 0.05], codo_izq: [-1.2, 0, 0], brazo_der: [-2.3, 0, -0.05], codo_der: [-0.35, 0, 0],
     pierna_izq: [-1.0, 0, 0.05], rodilla_izq: [0.75, 0, 0], pierna_der: [0.35, 0, -0.05], rodilla_der: [0.75, 0, 0],
   };
-  p.drawImage(capa(L, c, [['jugador', 0.06, 2.05, 4, {
-    pose, y: 0.05, lleva: [{ brazo: 'codo_der', modelo: 'obj_cortafrio', sube: 0.10, gira: 0.35, escala: 0.62 }],
+  p.drawImage(capa(L, c, [['preso', 0.06, 2.05, 4, {
+    pose, y: 0.05, lleva: [{ modelo: 'obj_cortafrio', corre: [-0.115, 0.0, 0.03], gira: 0.35, escala: 0.62 }],
   }]], [[0.05, 2.2, 2.4, 0.85, '#ffd9a0']], { realce: 0.75, noche: 0.55 }), 0, 0);
   return lienzo;
 }
@@ -285,8 +295,8 @@ function hacerIconoApp(L, margen) {
   p.fill();
   p.shadowColor = 'transparent';
   // El preso
-  const busto = 1.06 * L;
-  p.drawImage(retratarPersona('jugador', -0.10), (L - busto) / 2, 0.09 * L, busto, busto);
+  const busto = 1.34 * L;
+  p.drawImage(retratarPersona('preso', 0.10), (L - busto) / 2, 0.02 * L, busto, busto);
   // Barrotes: capas cada vez más angostas para que se vean redondos. Pasan de largo por si el margen los muestra.
   const barrote = (arriba, medio) => {
     const camino = new Path2D();
@@ -326,7 +336,7 @@ function hacerIconoApp(L, margen) {
 }
 
 for (const nombre of (q.get('retratos') || '').split(',').filter((n) => n && modelos.tiene(n))) {
-  await enviar(nombre, modelos.datos(nombre).figura ? retratarPersona(nombre) : retratarObjeto(nombre));
+  await enviar(nombre, retratarObjeto(nombre));
 }
 if (q.has('portada')) await enviar('portada', hacerPortada(Number(q.get('portada'))));
 if (q.has('app')) {

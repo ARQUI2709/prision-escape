@@ -786,14 +786,14 @@ def _tarro_dulces(color, tapa) -> Malla:
 
 
 def chaza():
-    # Mostrador bajo adelante y toldo alto y corto atrás: Doña Chela, de pie en x = 0, z = −0.15, queda a la vista
+    # Mostrador bajo adelante y toldo alto y corto atrás: quien atiende, de pie en x = 0, z = −0.15, queda a la vista
     frente, y = 0.29, 0.52
     piezas = [caja(2.90, 0.45, 0.32, 'agua', 0.025, (0, 0.04, frente)).degradado('agua_oscuro', 'agua'),
               _relleno(2.80, 0.05, 0.26, 'tinta', (0, 0, frente)),
               caja(2.96, 0.06, 0.38, 'madera_clara', 0.022, (0, y - 0.06, frente - 0.01))]
     piezas += [_etiqueta(0.09, 0.40, 'mostaza', (x, 0.055, frente + 0.164)) for x in (-1.36, -0.64, 0.64, 1.36)]
     letrero = unir(caja(1.04, 0.28, 0.03, 'amarillo', 0.012),
-                   _calcado(texto('CHELA', 0.17, 'rojo', 0.01,
+                   _calcado(texto('CHUCHO', 0.145, 'rojo', 0.01,
                                   (0, 0.055, 0.014)))).girar('z', -3, (0, 0.14, 0)).mover(0, 0.13, frente + 0.165)
     # toldo de tiras con el borde en ondas
     tiras, ancho = 10, 2.94 / 10
@@ -809,7 +809,7 @@ def chaza():
         toldo.append(extruir([(xb, alto1), (xa, alto1), *borde], 0.03, c).mover(0, 0, z1))
     postes = [tubo([(x, 0, z0 + 0.03), (x, alto0 - 0.02, z0 + 0.03)], 0.036, 'madera', 6) for x in (-1.42, 1.42)]
     postes += [tubo([(x, 1.52, z0 + 0.03), (x, alto1 - 0.01, z1 - 0.03)], 0.026, 'madera', 4) for x in (-1.42, 1.42)]
-    # alacenas bajas a los lados de la tendera, con el surtido
+    # alacenas bajas a los lados de quien atiende, con el surtido
     lados = [caja(0.84, 0.66, 0.36, 'madera', 0.02, (x, 0, -0.27)) for x in (-1.0, 1.0)]
     paquetes = [caja(0.15, 0.22, 0.08, c, 0.03).girar('x', -12).girar('y', g).mover(x, 0.66, -0.25)
                 for x, g, c in ((-1.30, 10, 'amarillo'), (-1.12, -6, 'rojo'), (-0.94, 8, 'verde'),

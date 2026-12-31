@@ -2,12 +2,13 @@
 
 Una acción es un dict {'id', 'texto', 'x', 'y', 'ilegal', 'bloqueo'}; (x, y) es la casilla afectada.
 """
-from juego.datos.mapa_patio4 import ESCONDITE, HUECO, TENDERA
+from juego.datos.mapa_patio4 import ESCONDITE, HUECO
 from juego.datos.objetos import OBJETOS, PAGO_PIEZA, PIEZAS_POR_DIA
 from juego.datos.textos import ACCIONES, BLOQUEOS, CHARLAS, MENSAJES
 from juego.nucleo.jugador import SUPERFICIE, TUNEL
 from juego.nucleo.mapa import ZONAS_AJENAS
 from juego.nucleo.movimiento import DIR_X, DIR_Y, indice
+from juego.nucleo.presos import hay_tendero
 from juego.nucleo.reglas import (
     ACTIVIDADES_TIENDA, ACTOS_ILEGALES, ALCANCE_HABLAR, ALIVIO_CUOTA, ENERGIA_COMIDA, GASTO_CAVAR, GASTO_CORTAR,
     GASTO_PICAR, GASTO_TRABAJAR, MAXIMO_ACCIONES, ZONAS_PROHIBIDAS,
@@ -130,8 +131,12 @@ def _banco(p, x: int, y: int, lista: list):
 
 
 def _chaza(p, x: int, y: int, lista: list):
-    abierta = p.actividad in ACTIVIDADES_TIENDA
-    lista.append(_crear('comprar', x, y, '' if abierta else 'tienda_cerrada'))
+    bloqueo = ''
+    if p.actividad not in ACTIVIDADES_TIENDA:
+        bloqueo = 'tienda_cerrada'
+    elif not hay_tendero(p.presos):
+        bloqueo = 'sin_tendero'
+    lista.append(_crear('comprar', x, y, bloqueo))
 
 
 def _falta(p, herramienta: str, gasto: int) -> str:
@@ -156,10 +161,6 @@ def interlocutor(p):
         if d2 <= menor:
             menor = d2
             elegido = (preso.id, preso.x, preso.y, preso.nombre, preso)
-    if elegido is None and p.actividad in ACTIVIDADES_TIENDA:
-        x, y = TENDERA['x'], TENDERA['y']
-        if abs(jugador.x - x - 0.5) < 2 and abs(jugador.y - y - 0.5) < ALCANCE_HABLAR:
-            elegido = (TENDERA['id'], x, y, TENDERA['nombre'], None)
     return elegido
 
 

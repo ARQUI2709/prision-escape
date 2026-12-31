@@ -9,10 +9,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .humano import DOBLEZ, HUESOS, Figura
-from .malla import RAIZ, unir
+from .humano import HUESOS
+from .malla import RAIZ
 
-FAMILIAS = ('escenario', 'muebles', 'decoracion', 'objetos', 'presos', 'guardias', 'ayudas')
+FAMILIAS = ('escenario', 'muebles', 'decoracion', 'objetos', 'rostros', 'ayudas')
 CUERPOS = ('humano', 'preso-juego', 'guardia-juego')      # .glb con texturas; la misma lista está en escena/cuerpos.js
 ESCALA = 2048               # posiciones en enteros de 16 bits: 1/2048 de casilla, hasta ±16
 RAYOS = 40
@@ -95,19 +95,12 @@ def _sombra(puntos, normales, triangulos, con_piso) -> np.ndarray:
     return tapado
 
 
-def preparar(modelo, sombra=True, con_piso=True) -> dict:
-    """Arreglos listos para guardar de una Malla o una Figura."""
-    if isinstance(modelo, Figura):
-        partes, huesos = [], []
-        for i, hueso in enumerate(HUESOS):
-            partes.append(modelo.partes[hueso])
-            huesos.append(np.full(len(modelo.partes[hueso]) * 3, i))
-        malla, hueso = unir(partes), np.concatenate(huesos)
-    else:
-        malla, hueso = modelo, np.zeros(len(modelo) * 3, dtype=int)
+def preparar(malla, sombra=True, con_piso=True) -> dict:
+    """Arreglos listos para guardar de una Malla."""
+    relleno = np.zeros(len(malla) * 3, dtype=int)       # la cuarta columna alinea los datos a 8 bytes
     n = _normales(malla).reshape(-1, 3)
     p, c = malla.p.reshape(-1, 3), malla.c.reshape(-1, 3)
-    datos = np.column_stack([np.round(p * ESCALA), hueso, np.round(n * 127), np.round(malla.b.reshape(-1) * 127),
+    datos = np.column_stack([np.round(p * ESCALA), relleno, np.round(n * 127), np.round(malla.b.reshape(-1) * 127),
                              np.round(np.clip(c, 0, 1) * 255), np.round(malla.m.reshape(-1) * 255)]).astype(np.int32)
     unicos, indices = np.unique(datos, axis=0, return_inverse=True)
     indices = indices.reshape(-1, 3)
@@ -119,7 +112,7 @@ def preparar(modelo, sombra=True, con_piso=True) -> dict:
         unicos[:, 8:11] = np.round(unicos[:, 8:11] * (1 - fuerza + fuerza * SOMBRA))
     if len(unicos) > 65535:
         raise ValueError(f'Modelo con {len(unicos)} vértices: el máximo es 65535')
-    return {'v': unicos, 'i': indices, 'figura': isinstance(modelo, Figura)}
+    return {'v': unicos, 'i': indices}
 
 
 def _construir(tarea):
@@ -127,12 +120,9 @@ def _construir(tarea):
     modulo = __import__(f'arte3d.{familia}', fromlist=['MODELOS'])
     modelo = modulo.MODELOS[nombre]()
     con_piso = nombre not in getattr(modulo, 'SIN_PISO', ())
-    datos = modelo.partes if isinstance(modelo, Figura) else {'': modelo}
-    firma = hashlib.sha256(repr((RAYOS, ALCANCE, SOMBRA.tolist(), ESCALA, sombra, con_piso, VOXEL, 4)).encode())
-    for clave, m in datos.items():
-        firma.update(clave.encode())
-        for campo in 'pcbma':
-            firma.update(np.round(getattr(m, campo), 7).tobytes())
+    firma = hashlib.sha256(repr((RAYOS, ALCANCE, SOMBRA.tolist(), ESCALA, sombra, con_piso, VOXEL, 5)).encode())
+    for campo in 'pcbma':
+        firma.update(np.round(getattr(modelo, campo), 7).tobytes())
     archivo = CACHE / firma.hexdigest()[:24]
     if archivo.exists():
         return nombre, pickle.loads(archivo.read_bytes())
@@ -170,11 +160,11 @@ def guardar(modelos: dict, destino: Path) -> int:
     for nombre, m in modelos.items():
         v, i = m['v'], m['i']
         p = v[:, :3] / ESCALA
-        indice[nombre] = {'v': [v0, len(v)], 'i': [i0, i.size], 'figura': m['figura'],
+        indice[nombre] = {'v': [v0, len(v)], 'i': [i0, i.size],
                           'caja': [round(float(x), 3) for x in (*p.min(0), *p.max(0))]}
         v0, i0 = v0 + len(v), i0 + i.size
         pos.append(v[:, :4]); nor.append(v[:, 4:8]); col.append(v[:, 8:12]); ind.append(i.reshape(-1))
-    huesos = [{'nombre': h, 'padre': list(HUESOS).index(p) if p else -1, 'pivote': q, 'doblez': DOBLEZ.get(h, 0)} for h, (p, q) in HUESOS.items()]
+    huesos = [{'nombre': h, 'padre': list(HUESOS).index(p) if p else -1} for h, p in HUESOS.items()]
     cabeza = json.dumps({'escala': ESCALA, 'vertices': v0, 'indices': i0, 'huesos': huesos, 'modelos': indice}).encode()
     cabeza += b' ' * (-(len(cabeza) + 4) % 8)
     datos = b''.join([len(cabeza).to_bytes(4, 'little'), cabeza,

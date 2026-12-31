@@ -1,7 +1,6 @@
 // Cuerpos base con texturas: recursos/cuerpos/*.glb. Se dibujan tal como vienen, con sus triángulos y sus pivotes; los huesos se
 // relacionan por nombre con los del juego, porque el archivo los trae en otro orden.
 import { BufferAttribute, BufferGeometry, CanvasTexture, NoColorSpace, SRGBColorSpace } from '../motor/three.min.js';
-import { crearMaterial } from './material.js';
 
 export const CUERPOS = ['humano', 'preso-juego', 'guardia-juego'];
 
@@ -92,13 +91,12 @@ async function textura(imagen, espacio) {
 /** Descarga cada cuerpo la primera vez que se usa: pesan más que todos los demás modelos juntos. */
 export class Cuerpos {
   /** `pedir(ruta)` entrega la respuesta de un archivo del juego. `nombres`: huesos en el orden de las poses. */
-  constructor(pedir, nombres, uniformes, realce) {
-    Object.assign(this, { pedir, nombres, uniformes, realce });
+  constructor(pedir, nombres) {
+    this.pedir = pedir;
+    this.nombres = nombres;
     this.listos = {};
     this.enCamino = {};
   }
-
-  tiene(nombre) { return CUERPOS.includes(nombre); }
 
   cargar(nombre) {
     this.enCamino[nombre] ??= this._traer(nombre).catch((error) => {
@@ -120,8 +118,7 @@ export class Cuerpos {
     geometria.setIndex(new BufferAttribute(glb.indices, 1));
     const [color, normal, orm] = await Promise.all([
       textura(glb.imagenes.color, SRGBColorSpace), textura(glb.imagenes.normal, NoColorSpace), textura(glb.imagenes.orm, NoColorSpace)]);
-    const material = crearMaterial(this.uniformes, { realce: this.realce, texturas: { color, normal, orm } });
-    this.listos[nombre] = { geometria, material, huesos: glb.huesos, mano: buscarMano(glb) };
+    this.listos[nombre] = { geometria, texturas: { color, normal, orm }, huesos: glb.huesos, mano: buscarMano(glb) };
     return this.listos[nombre];
   }
 }

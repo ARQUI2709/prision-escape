@@ -9,10 +9,12 @@ ya tienen, dejan todo en el escondite y de noche unos abren el camino y los demÃ
 from math import cos, sin, sqrt
 
 from juego.datos.mapa_patio4 import (
-    ALTO, ANCHO, ESCONDITE, FILAS, HUECO, LITERAS, PUERTA_CELDA, ROCAS, SOLIDOS, TENDERA,
+    ALTO, ANCHO, CHAZA, ESCONDITE, FILAS, HUECO, LITERAS, PUERTA_CELDA, ROCAS, SOLIDOS,
 )
 from juego.datos.objetos import OBJETOS, RECETAS
+from juego.nucleo.presos import hay_tendero
 from juego.nucleo.reflectores import posiciones
+from juego.nucleo.reglas import ACTIVIDADES_TIENDA
 
 DT = 1 / 30
 QUIETO = (0, 0)
@@ -286,7 +288,9 @@ class Bot:
 
     def comprar(self):
         p = self.p
-        yield from self.ir((TENDERA['x'], TENDERA['y'] + 1))
+        yield from self.ir((CHAZA[0], CHAZA[1] + 1))
+        while p.actividad in ACTIVIDADES_TIENDA and not hay_tendero(p.presos):
+            yield QUIETO
         for i in range(len(p.tienda())):
             articulo = p.tienda()[i]
             while articulo['alcanza'] and self.faltantes().get(articulo['id'], 0) > 0 and not p.bolso.lleno:
