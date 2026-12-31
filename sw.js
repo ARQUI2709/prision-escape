@@ -1,5 +1,5 @@
 // GENERADO por herramientas/empaquetar.py a partir de herramientas/sw.plantilla.js. No editar sw.js a mano.
-const VERSION = 'f879ac716a66';
+const VERSION = 'bac13a354236';
 const ARCHIVOS = [
   "./",
   "archivos.json",

@@ -24,7 +24,6 @@ PISOS_LIBRES = ('celda', 'taller', 'tierra', 'afuera', 'patio')
 CADA_PUNTAL = 3
 HUNDE_MURO, HUNDE_EXTERIOR, HUNDE_TORRE = 1.02, 1.82, 5.0
 CUELGA = 0.38                       # lo que cuelga del muro baja esto de más, para que no asome en el piso
-HUNDE_PUERTA = 1.4                  # desaparece entera, pero solo abierta: cerrada hay que verla
 TORRES = ((2.0, 3.0), (44.0, 3.0), (2.0, 42.0), (44.0, 42.0))
 LUZ_REFLECTOR = ((2.0, 42.0), (44.0, 42.0))     # de qué torre sale cada reflector
 # Lámparas que quedan prendidas: x, y, radio
@@ -217,11 +216,11 @@ class Fondo:
         self._poner('mueble', x, y, modelo, giro)
 
     def _armar_puerta(self, x: int, y: int):
-        modelo, hunde = PUERTAS[FILAS[y][x]], 0
+        modelo = PUERTAS[FILAS[y][x]]
         if self.partida.mapa.puerta_abierta(x, y):
-            modelo, hunde = modelo + '_abierta', HUNDE_PUERTA
+            modelo += '_abierta'
         vertical = caracter(x, y - 1) in MUROS and caracter(x, y + 1) in MUROS
-        self._poner('puerta', x, y, modelo, 90 if vertical else 0, hunde)
+        self._poner('puerta', x, y, modelo, 90 if vertical else 0)
 
     def _armar_malla(self, x: int, y: int):
         sigue = _lados(x, y, '=M', True)

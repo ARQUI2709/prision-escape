@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.3.2 — sin publicar
+- Se quitan los muros de un cuadro de 4 × 4 casillas, de la del jugador hacia abajo en la pantalla.
+- Las puertas ya no desaparecen al cruzarlas.
+
 ## 0.3.1 — sin publicar
 - Los muros ya no suben y bajan al caminar: solo se quitan los que tapan al jugador, con un desvanecido corto, y vuelven cuando se aleja. Al cruzar una puerta abierta ya no salen franjas.
 - En el iPhone instalado, corregidas la franja azul de abajo y el HUD que quedaba bajo el difuminado de arriba; el arreglo de la 2.0.1 no bastaba.

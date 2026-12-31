@@ -220,10 +220,7 @@ export class Escena {
 
   /** Pieza fija. (x, y) es el centro en casillas; (cx, cy), la casilla que manda si se hunde. Modelo vacío: la quita. */
   poner(capa, clave, modelo, x, y, giro, hunde, cx, cy) {
-    if (hunde && !clave.startsWith('cuadro:')) {        // los cuadros siguen a su muro
-      const px = Math.floor(cx), py = Math.floor(cy);
-      this.muros.anotar(px, py, hunde, this.planta.tipo[py * this.planta.ancho + px] !== MURO);
-    }
+    if (hunde) this.muros.anotar(Math.floor(cx), Math.floor(cy));
     this.capas[capa].poner(clave, modelo, x, y, giro, hunde, cx, cy);
   }
 
